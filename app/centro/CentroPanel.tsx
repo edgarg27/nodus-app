@@ -198,12 +198,31 @@ function calFormatFechaISO(d: Date) {
   return `${yyyy}-${mm}-${dd}`;
 }
 
-function calFormatHora(h: number) {
-  if (h === 0) return "12:00 AM";
-  if (h < 12) return `${h}:00 AM`;
-  if (h === 12) return "12:00 PM";
-  return `${h - 12}:00 PM`;
+// Acepta horas decimales (ej. 10.25 = 10:15) para las reservas en cuartos de hora.
+function calFormatHora(dec: number) {
+  const h24 = Math.floor(dec + 1e-9);
+  const min = Math.round((dec - h24) * 60);
+  const mm = String(min).padStart(2, "0");
+  const ampm = h24 < 12 ? "AM" : "PM";
+  const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+  return `${h12}:${mm} ${ampm}`;
 }
+
+// Hora decimal → "HH:MM" (24h) para guardar en reservaciones.hora_inicio/hora_fin.
+function calAHHMM(dec: number) {
+  const h24 = Math.floor(dec + 1e-9);
+  const min = Math.round((dec - h24) * 60);
+  return `${String(h24).padStart(2, "0")}:${String(min).padStart(2, "0")}`;
+}
+
+// "HH:MM[:SS]" → hora decimal (ej. "10:15" = 10.25).
+function calHhmmADecimal(s: string | null | undefined) {
+  if (!s) return 0;
+  const [h, m] = s.split(":").map(Number);
+  return (h || 0) + (m || 0) / 60;
+}
+
+const CAL_PASO = 0.25; // 15 minutos
 
 // "Prospectos" ya NO se incluye aquí a propósito — se quitó de esta barra
 // de pestañas porque ahora vive como su propio módulo independiente en
@@ -1177,44 +1196,78 @@ export default function CentroPanel({
     return d;
   });
 
-  function calEstaOcupado(fechaISO: string, hora: number) {
+  // ¿Alguna reservación se traslapa con [desde, hasta)? (horas decimales, precisión de minutos)
+  function calReservaTraslapa(fechaISO: string, desde: number, hasta: number) {
     return calReservas.some((r) => {
       if (r.fecha !== fechaISO || !r.hora_inicio || !r.hora_fin) return false;
-      const ini = parseInt(r.hora_inicio.split(":")[0]);
-      const fin = parseInt(r.hora_fin.split(":")[0]);
-      return hora >= ini && hora < fin;
+      const ri = calHhmmADecimal(r.hora_inicio);
+      const rf = calHhmmADecimal(r.hora_fin);
+      return desde < rf - 1e-9 && hasta > ri + 1e-9;
     });
+  }
+
+  // Para la cuadrícula (hora entera): ¿ocupada en algún momento de [h, h+1)?
+  function calEstaOcupado(fechaISO: string, hora: number) {
+    return calReservaTraslapa(fechaISO, hora, hora + 1);
   }
 
   function calEsPasado(fechaISO: string, hora: number) {
     const ahora = new Date();
     const [y, m, d] = fechaISO.split("-").map(Number);
-    const fechaHora = new Date(y, m - 1, d, hora);
+    const h = Math.floor(hora + 1e-9);
+    const min = Math.round((hora - h) * 60);
+    const fechaHora = new Date(y, m - 1, d, h, min);
     return fechaHora < ahora;
   }
 
+  // ¿El rango [ini, fin) (horas decimales) está libre? Sin traslape ni pasado.
   function calRangoLibre(fechaISO: string, ini: number, fin: number) {
-    for (let h = ini; h < fin; h++) {
-      if (calEstaOcupado(fechaISO, h) || calEsPasado(fechaISO, h)) return false;
+    if (calReservaTraslapa(fechaISO, ini, fin)) return false;
+    for (let t = ini; t < fin - 1e-9; t += CAL_PASO) {
+      if (calEsPasado(fechaISO, t)) return false;
     }
     return true;
   }
 
+  // Clic en la cuadrícula: elige la HORA de inicio (1 hora por defecto). Los minutos exactos
+  // de inicio y fin se ajustan con los selectores de cuarto de hora (abajo del calendario).
   function calClickSlot(fechaISO: string, hora: number) {
     if (calEstaOcupado(fechaISO, hora) || calEsPasado(fechaISO, hora)) return;
-    if (!calSeleccion || calSeleccion.fecha !== fechaISO) {
-      setCalSeleccion({ fecha: fechaISO, horaInicio: hora, horaFin: hora + 1 });
-    } else if (hora === calSeleccion.horaInicio) {
+    if (calSeleccion && calSeleccion.fecha === fechaISO && Math.floor(calSeleccion.horaInicio + 1e-9) === hora) {
       setCalSeleccion(null);
-    } else if (hora > calSeleccion.horaInicio) {
-      if (calRangoLibre(fechaISO, calSeleccion.horaInicio, hora + 1)) {
-        setCalSeleccion({ ...calSeleccion, horaFin: hora + 1 });
-      }
-    } else {
-      if (calRangoLibre(fechaISO, hora, calSeleccion.horaFin)) {
-        setCalSeleccion({ fecha: fechaISO, horaInicio: hora, horaFin: calSeleccion.horaFin });
-      }
+      return;
     }
+    let fin = hora + 1;
+    if (!calRangoLibre(fechaISO, hora, fin)) fin = hora + CAL_PASO;
+    setCalSeleccion({ fecha: fechaISO, horaInicio: hora, horaFin: fin });
+  }
+
+  // Ajusta el minuto de INICIO (dentro de su hora) desde el selector de cuartos.
+  function calCambiarInicio(nuevoInicio: number) {
+    if (!calSeleccion) return;
+    let fin = calSeleccion.horaFin;
+    if (fin <= nuevoInicio + 1e-9) fin = nuevoInicio + CAL_PASO;
+    if (!calRangoLibre(calSeleccion.fecha, nuevoInicio, fin)) return;
+    setCalSeleccion({ ...calSeleccion, horaInicio: nuevoInicio, horaFin: fin });
+  }
+
+  // Ajusta la hora/minuto de FIN desde el selector de cuartos.
+  function calCambiarFin(nuevoFin: number) {
+    if (!calSeleccion || nuevoFin <= calSeleccion.horaInicio + 1e-9) return;
+    if (!calRangoLibre(calSeleccion.fecha, calSeleccion.horaInicio, nuevoFin)) return;
+    setCalSeleccion({ ...calSeleccion, horaFin: nuevoFin });
+  }
+
+  // Fines válidos (cuartos de hora) desde el inicio actual, hasta el primer choque o el cierre (23:00).
+  function calFinesValidos(): number[] {
+    if (!calSeleccion) return [];
+    const out: number[] = [];
+    const tope = Math.min(23, calSeleccion.horaInicio + 12);
+    for (let f = calSeleccion.horaInicio + CAL_PASO; f <= tope + 1e-9; f += CAL_PASO) {
+      if (!calRangoLibre(calSeleccion.fecha, calSeleccion.horaInicio, f)) break;
+      out.push(Number(f.toFixed(2)));
+    }
+    return out;
   }
 
   function normalizarTelefono(t: string | null | undefined) {
@@ -1245,7 +1298,8 @@ export default function CentroPanel({
     let usadasSala = 0;
     (usadas || []).forEach((r) => {
       if (!r.espacio || !r.hora_inicio || !r.hora_fin || esEspacioCowork(r.espacio)) return;
-      usadasSala += parseInt(r.hora_fin.split(":")[0]) - parseInt(r.hora_inicio.split(":")[0]);
+      // Sala de Juntas se cobra por hora entera (redondeo hacia arriba): 1 h 15 cuenta como 2 h.
+      usadasSala += Math.max(Math.ceil(calHhmmADecimal(r.hora_fin) - calHhmmADecimal(r.hora_inicio) - 1e-9), 0);
     });
     const { data: precio } = await supabase.from("precios_sala_juntas").select("precio_hora").eq("centro", centro).maybeSingle();
     return {
@@ -1332,10 +1386,12 @@ export default function CentroPanel({
     // pase de lo que le queda son horas extra con costo (igual que cuando
     // él reserva de más). Horas Cowork no tiene extras.
     const duracion = calSeleccion.horaFin - calSeleccion.horaInicio;
-    const horasCliente = paraClienteId ? await horasSalaDeCliente(paraClienteId) : null;
     const esSala = !esEspacioCowork(calEspacio);
-    const horasIncluidas = horasCliente ? (esSala ? Math.min(duracion, horasCliente.restantes) : duracion) : 0;
-    const horasExtra = horasCliente && esSala ? Math.max(duracion - horasCliente.restantes, 0) : 0;
+    // Sala de Juntas cobra/descuenta por hora entera (redondeo hacia arriba); Cowork, la fracción real.
+    const horasCobradas = esSala ? Math.ceil(duracion - 1e-9) : duracion;
+    const horasCliente = paraClienteId ? await horasSalaDeCliente(paraClienteId) : null;
+    const horasIncluidas = horasCliente ? (esSala ? Math.min(horasCobradas, horasCliente.restantes) : duracion) : 0;
+    const horasExtra = horasCliente && esSala ? Math.max(horasCobradas - horasCliente.restantes, 0) : 0;
     const costoExtra = horasCliente ? horasExtra * horasCliente.precioHora : 0;
     const { data: nuevaReserva, error: insertError } = await supabase
       .from("reservaciones")
@@ -1344,15 +1400,16 @@ export default function CentroPanel({
         espacio: calEspacio,
         fecha: calSeleccion.fecha,
         hora: horarioTexto,
-        hora_inicio: `${String(calSeleccion.horaInicio).padStart(2, "0")}:00`,
-        hora_fin: `${String(calSeleccion.horaFin).padStart(2, "0")}:00`,
+        hora_inicio: calAHHMM(calSeleccion.horaInicio),
+        hora_fin: calAHHMM(calSeleccion.horaFin),
         centro,
         // Ventas también está sujeta a disponibilidad: su reservación queda
         // pendiente hasta que la administradora la confirme.
         estado: rol === "ventas" ? "pendiente" : "confirmada",
-        fuera_horario: Array.from({ length: calSeleccion.horaFin - calSeleccion.horaInicio }, (_, i) => calSeleccion.horaInicio + i).some((h) =>
-          esFueraDeHorario(calSeleccion.fecha, h)
-        ),
+        fuera_horario: Array.from(
+          { length: Math.ceil(calSeleccion.horaFin - 1e-9) - Math.floor(calSeleccion.horaInicio + 1e-9) },
+          (_, i) => Math.floor(calSeleccion.horaInicio + 1e-9) + i
+        ).some((h) => esFueraDeHorario(calSeleccion.fecha, h)),
         horas_incluidas: horasIncluidas,
         horas_extra: horasExtra,
         costo_extra: costoExtra,
@@ -2811,7 +2868,7 @@ export default function CentroPanel({
                                 const sel =
                                   calSeleccion &&
                                   calSeleccion.fecha === fechaISO &&
-                                  h >= calSeleccion.horaInicio &&
+                                  h >= Math.floor(calSeleccion.horaInicio + 1e-9) &&
                                   h < calSeleccion.horaFin;
                                 const reservaAqui = calReservas.find((r) => {
                                   if (r.fecha !== fechaISO || !r.hora_inicio || !r.hora_fin) return false;
@@ -2906,6 +2963,44 @@ export default function CentroPanel({
                             {calFormatHora(calSeleccion.horaInicio)} - {calFormatHora(calSeleccion.horaFin)}
                           </span>
                         </div>
+                        <div className="resumen-reserva-row" style={{ display: "flex", gap: 8, alignItems: "flex-end", flexWrap: "wrap" }}>
+                          <label style={{ flex: 1, minWidth: 110 }}>
+                            <span className="resumen-reserva-label" style={{ display: "block" }}>Inicio</span>
+                            <select value={calSeleccion.horaInicio} onChange={(e) => calCambiarInicio(Number(e.target.value))} style={{ width: "100%" }}>
+                              {[0, 0.25, 0.5, 0.75].map((q) => {
+                                const v = Math.floor(calSeleccion.horaInicio + 1e-9) + q;
+                                return (
+                                  <option key={v} value={v}>
+                                    {calFormatHora(v)}
+                                  </option>
+                                );
+                              })}
+                            </select>
+                          </label>
+                          <label style={{ flex: 1, minWidth: 110 }}>
+                            <span className="resumen-reserva-label" style={{ display: "block" }}>Termina</span>
+                            <select value={calSeleccion.horaFin} onChange={(e) => calCambiarFin(Number(e.target.value))} style={{ width: "100%" }}>
+                              {calFinesValidos().map((f) => (
+                                <option key={f} value={f}>
+                                  {calFormatHora(f)}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                        </div>
+                        {(() => {
+                          const dur = calSeleccion.horaFin - calSeleccion.horaInicio;
+                          const esSala = !esEspacioCowork(calEspacio);
+                          const cobradas = esSala ? Math.ceil(dur - 1e-9) : dur;
+                          return (
+                            <div className="resumen-reserva-row">
+                              <span className="resumen-reserva-label">Duración</span>
+                              <span className="resumen-reserva-val">
+                                {dur} h{esSala && cobradas !== dur ? ` · se cobra${cobradas === 1 ? "" : "n"} ${cobradas} h` : ""}
+                              </span>
+                            </div>
+                          );
+                        })()}
                         {solicitudEnAgendamiento && (
                           <div className="resumen-reserva-row">
                             <span className="resumen-reserva-label">Para</span>
@@ -2990,7 +3085,10 @@ export default function CentroPanel({
                                 );
                               }
                               const dur = calSeleccion.horaFin - calSeleccion.horaInicio;
-                              const extra = esEspacioCowork(calEspacio) ? 0 : Math.max(dur - calHorasCliente.restantes, 0);
+                              const esSala = !esEspacioCowork(calEspacio);
+                              // Sala de Juntas descuenta por hora entera (redondeo arriba); Cowork, la fracción real.
+                              const cobradas = esSala ? Math.ceil(dur - 1e-9) : dur;
+                              const extra = esSala ? Math.max(cobradas - calHorasCliente.restantes, 0) : 0;
                               return (
                                 <p
                                   style={{
@@ -3004,7 +3102,7 @@ export default function CentroPanel({
                                     ? `Le quedan ${calHorasCliente.restantes} h este mes: ${extra} h serán extra a $${calHorasCliente.precioHora}/h = $${(
                                         extra * calHorasCliente.precioHora
                                       ).toLocaleString("es-MX")}`
-                                    : `Se descuentan ${dur} h de sus horas del mes (le quedan ${calHorasCliente.restantes}).`}
+                                    : `Se descuentan ${cobradas} h de sus horas del mes (le quedan ${calHorasCliente.restantes}).`}
                                 </p>
                               );
                             })()
