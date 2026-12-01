@@ -84,15 +84,25 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "La fecha de esta cotización ya pasó: no se puede reservar la sala." }, { status: 400 });
     }
 
-    const hhmm = (h: number) => `${String(h % 24).padStart(2, "0")}:00`;
-    const hora12 = (h: number) => {
-      const n = h % 24;
-      if (n === 0) return "12:00 AM";
-      if (n < 12) return `${n}:00 AM`;
-      if (n === 12) return "12:00 PM";
-      return `${n - 12}:00 PM`;
+    // Horas decimales (ej. 11.5 = 11:30) → "HH:MM" y formato de 12 horas con minutos.
+    const hhmm = (dec: number) => {
+      const h = Math.floor(dec + 1e-9) % 24;
+      const min = Math.round((dec - Math.floor(dec + 1e-9)) * 60);
+      return `${String(h).padStart(2, "0")}:${String(min).padStart(2, "0")}`;
     };
-    const horasDelRango = Array.from({ length: horario.horaFin - horario.horaInicio }, (_, i) => horario.horaInicio + i);
+    const hora12 = (dec: number) => {
+      const h24 = Math.floor(dec + 1e-9) % 24;
+      const min = Math.round((dec - Math.floor(dec + 1e-9)) * 60);
+      const mm = String(min).padStart(2, "0");
+      const ampm = h24 < 12 ? "AM" : "PM";
+      const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+      return `${h12}:${mm} ${ampm}`;
+    };
+    // Horas enteras que toca el rango, para saber si cae en horario normal o fuera de horario.
+    const horasDelRango = Array.from(
+      { length: Math.ceil(horario.horaFin - 1e-9) - Math.floor(horario.horaInicio + 1e-9) },
+      (_, i) => Math.floor(horario.horaInicio + 1e-9) + i
+    );
 
     // A nombre del cliente si ya tiene cuenta; si no, de quien acepta (igual que
     // cuando el admin reserva directo desde el calendario). En el calendario se
