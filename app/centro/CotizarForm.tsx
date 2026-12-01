@@ -49,12 +49,24 @@ function formatFechaISO(d: Date) {
   return `${yyyy}-${mm}-${dd}`;
 }
 
-function formatHora(h: number) {
-  if (h === 0) return "12:00 AM";
-  if (h < 12) return `${h}:00 AM`;
-  if (h === 12) return "12:00 PM";
-  return `${h - 12}:00 PM`;
+// Acepta horas decimales (ej. 10.25 = 10:15) para las reservas en cuartos de hora.
+function formatHora(dec: number) {
+  const h24 = Math.floor(dec + 1e-9);
+  const min = Math.round((dec - h24) * 60);
+  const mm = String(min).padStart(2, "0");
+  const ampm = h24 < 12 ? "AM" : "PM";
+  const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+  return `${h12}:${mm} ${ampm}`;
 }
+
+// "HH:MM[:SS]" → hora decimal (ej. "10:15" = 10.25).
+function hhmmADecimalSala(s: string | null | undefined) {
+  if (!s) return 0;
+  const [h, m] = s.split(":").map(Number);
+  return (h || 0) + (m || 0) / 60;
+}
+
+const PASO_SALA = 0.25; // 15 minutos
 
 type Cliente = {
   id: string;
@@ -541,70 +553,96 @@ export default function CotizarForm({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [esSalaJuntas, centro, inicioSemanaSala]);
 
-  function estaOcupadoSala(fechaISO: string, hora: number) {
+  // ¿Alguna reserva se traslapa con [desde, hasta)? (horas decimales, precisión de minutos)
+  function reservaTraslapaSala(fechaISO: string, desde: number, hasta: number) {
     return reservasSala.some((r) => {
       if (r.fecha !== fechaISO || !r.hora_inicio || !r.hora_fin) return false;
-      const ini = parseInt(r.hora_inicio.split(":")[0]);
-      const fin = parseInt(r.hora_fin.split(":")[0]);
-      return hora >= ini && hora < fin;
+      const ri = hhmmADecimalSala(r.hora_inicio);
+      const rf = hhmmADecimalSala(r.hora_fin);
+      return desde < rf - 1e-9 && hasta > ri + 1e-9;
     });
+  }
+
+  // Para la cuadrícula (hora entera): ¿ocupada en algún momento de [h, h+1)?
+  function estaOcupadoSala(fechaISO: string, hora: number) {
+    return reservaTraslapaSala(fechaISO, hora, hora + 1);
   }
 
   function esPasadoSala(fechaISO: string, hora: number) {
     const ahora = new Date();
     const [y, m, d] = fechaISO.split("-").map(Number);
-    return new Date(y, m - 1, d, hora) < ahora;
+    const h = Math.floor(hora + 1e-9);
+    const min = Math.round((hora - h) * 60);
+    return new Date(y, m - 1, d, h, min) < ahora;
   }
 
+  // ¿El rango [ini, fin) (horas decimales) está libre? Sin traslape ni pasado.
   function rangoLibreSala(fechaISO: string, ini: number, fin: number) {
-    for (let h = ini; h < fin; h++) {
-      if (estaOcupadoSala(fechaISO, h) || esPasadoSala(fechaISO, h)) return false;
+    if (reservaTraslapaSala(fechaISO, ini, fin)) return false;
+    for (let t = ini; t < fin - 1e-9; t += PASO_SALA) {
+      if (esPasadoSala(fechaISO, t)) return false;
     }
     return true;
   }
 
-  // Selección libre de horas, igual que hace el cliente en /reservaciones:
-  // el primer click fija 1 hora; clicks siguientes en la misma fecha
-  // extienden o recortan el rango hacia donde se haga click.
+  // Clic en la cuadrícula: elige la HORA de inicio (1 hora por defecto). Los minutos
+  // exactos se ajustan con los selectores de cuarto de hora (abajo del calendario).
   function clickSlotSala(fechaISO: string, hora: number) {
     if (estaOcupadoSala(fechaISO, hora) || esPasadoSala(fechaISO, hora)) return;
-
-    if (!seleccionSala || seleccionSala.fecha !== fechaISO) {
-      setSeleccionSala({ fecha: fechaISO, horaInicio: hora, horaFin: hora + 1 });
-      return;
-    }
-    if (hora === seleccionSala.horaInicio && seleccionSala.horaFin === seleccionSala.horaInicio + 1) {
+    if (seleccionSala && seleccionSala.fecha === fechaISO && Math.floor(seleccionSala.horaInicio + 1e-9) === hora) {
       setSeleccionSala(null);
       return;
     }
-    if (hora >= seleccionSala.horaInicio) {
-      if (rangoLibreSala(fechaISO, seleccionSala.horaInicio, hora + 1)) {
-        setSeleccionSala({ ...seleccionSala, horaFin: hora + 1 });
-      }
-    } else {
-      if (rangoLibreSala(fechaISO, hora, seleccionSala.horaFin)) {
-        setSeleccionSala({ fecha: fechaISO, horaInicio: hora, horaFin: seleccionSala.horaFin });
-      }
+    let fin = hora + 1;
+    if (!rangoLibreSala(fechaISO, hora, fin)) fin = hora + PASO_SALA;
+    setSeleccionSala({ fecha: fechaISO, horaInicio: hora, horaFin: fin });
+  }
+
+  // Ajusta el minuto de INICIO (dentro de su hora) desde el selector de cuartos.
+  function cambiarInicioSala(nuevoInicio: number) {
+    if (!seleccionSala) return;
+    let fin = seleccionSala.horaFin;
+    if (fin <= nuevoInicio + 1e-9) fin = nuevoInicio + PASO_SALA;
+    if (!rangoLibreSala(seleccionSala.fecha, nuevoInicio, fin)) return;
+    setSeleccionSala({ ...seleccionSala, horaInicio: nuevoInicio, horaFin: fin });
+  }
+
+  // Ajusta la hora/minuto de FIN desde el selector de cuartos.
+  function cambiarFinSala(nuevoFin: number) {
+    if (!seleccionSala || nuevoFin <= seleccionSala.horaInicio + 1e-9) return;
+    if (!rangoLibreSala(seleccionSala.fecha, seleccionSala.horaInicio, nuevoFin)) return;
+    setSeleccionSala({ ...seleccionSala, horaFin: nuevoFin });
+  }
+
+  // Fines válidos (cuartos de hora) desde el inicio actual, hasta el primer choque o el cierre (23:00).
+  function finesValidosSala(): number[] {
+    if (!seleccionSala) return [];
+    const out: number[] = [];
+    const tope = Math.min(23, seleccionSala.horaInicio + 12);
+    for (let f = seleccionSala.horaInicio + PASO_SALA; f <= tope + 1e-9; f += PASO_SALA) {
+      if (!rangoLibreSala(seleccionSala.fecha, seleccionSala.horaInicio, f)) break;
+      out.push(Number(f.toFixed(2)));
     }
+    return out;
   }
 
   const duracionSalaSeleccion = seleccionSala ? seleccionSala.horaFin - seleccionSala.horaInicio : 0;
+  // Sala de Juntas se cobra por hora entera (redondeo hacia arriba): 1 h 15 → 2 h.
+  const horasCobradasSala = Math.ceil(duracionSalaSeleccion - 1e-9);
 
-  // El precio se calcula automático para cualquier cantidad de horas, sin
-  // restricciones (igual que el cliente puede elegir libremente su
-  // horario). Si la duración cae exacto en uno de los 3 tramos con tarifa
-  // fija de la tabla (1 hora / 4-6 horas / 1 día) se usa esa tarifa tal
-  // cual; para cualquier otra cantidad de horas se prorratea usando la
-  // tarifa por hora como base.
+  // El precio se calcula automático. Se cobra por hora entera (redondeo hacia
+  // arriba): si las horas cobradas caen en uno de los 3 tramos con tarifa fija
+  // de la tabla (1 hora / 4-6 horas / 1 día) se usa esa tarifa; para cualquier
+  // otra cantidad se prorratea usando la tarifa por hora como base.
   const salaPrecio = useMemo(() => {
-    if (!salaSeleccionada || !duracionSalaSeleccion) return null;
-    if (duracionSalaSeleccion === 1 && salaSeleccionada.precio_hora) return salaSeleccionada.precio_hora;
-    if (duracionSalaSeleccion >= 4 && duracionSalaSeleccion <= 6 && salaSeleccionada.precio_medio_dia)
+    if (!salaSeleccionada || !horasCobradasSala) return null;
+    if (horasCobradasSala === 1 && salaSeleccionada.precio_hora) return salaSeleccionada.precio_hora;
+    if (horasCobradasSala >= 4 && horasCobradasSala <= 6 && salaSeleccionada.precio_medio_dia)
       return salaSeleccionada.precio_medio_dia;
-    if (duracionSalaSeleccion >= 10 && salaSeleccionada.precio_dia) return salaSeleccionada.precio_dia;
-    if (salaSeleccionada.precio_hora) return round2(salaSeleccionada.precio_hora * duracionSalaSeleccion);
+    if (horasCobradasSala >= 10 && salaSeleccionada.precio_dia) return salaSeleccionada.precio_dia;
+    if (salaSeleccionada.precio_hora) return round2(salaSeleccionada.precio_hora * horasCobradasSala);
     return null;
-  }, [salaSeleccionada, duracionSalaSeleccion]);
+  }, [salaSeleccionada, horasCobradasSala]);
 
   // Cada vez que hay una selección válida en el calendario, se refleja en
   // fechaInicio/fechaFin (compartidos con el resto del formulario).
@@ -1354,7 +1392,8 @@ export default function CotizarForm({
     setGuardando(true);
 
     const clienteIdEfectivo = cliente?.id || null;
-    const duracionLabel = `${duracionSalaSeleccion} hora${duracionSalaSeleccion === 1 ? "" : "s"}`;
+    // Se cobra por hora entera; el horario (abajo) conserva los minutos exactos.
+    const duracionLabel = `${horasCobradasSala} hora${horasCobradasSala === 1 ? "" : "s"}`;
     const horarioLabel = `${formatHora(seleccionSala.horaInicio)} - ${formatHora(seleccionSala.horaFin)}`;
 
     const { data: cotizacion, error: cotError } = await supabase.from("cotizaciones_comerciales").insert({
@@ -2604,7 +2643,7 @@ export default function CotizarForm({
                             const sel =
                               seleccionSala &&
                               seleccionSala.fecha === fechaISO &&
-                              h >= seleccionSala.horaInicio &&
+                              h >= Math.floor(seleccionSala.horaInicio + 1e-9) &&
                               h < seleccionSala.horaFin;
                             return (
                               <div
@@ -2650,11 +2689,47 @@ export default function CotizarForm({
                   </div>
 
                   {seleccionSala ? (
-                    <p style={{ fontSize: 12, color: "#0F6E56", margin: "6px 0 0", fontWeight: 600 }}>
-                      ✓ {seleccionSala.fecha} · {formatHora(seleccionSala.horaInicio)} - {formatHora(seleccionSala.horaFin)} (
-                      {duracionSalaSeleccion} hora{duracionSalaSeleccion === 1 ? "" : "s"})
-                      {salaPrecio != null ? ` · $${salaPrecio.toLocaleString("es-MX")}` : ""}
-                    </p>
+                    <>
+                      <div style={{ display: "flex", gap: 8, alignItems: "flex-end", flexWrap: "wrap", marginTop: 8 }}>
+                        <label style={{ flex: 1, minWidth: 110 }}>
+                          <span style={{ display: "block", fontSize: 12, color: "#555" }}>Inicio</span>
+                          <select
+                            value={seleccionSala.horaInicio}
+                            onChange={(e) => cambiarInicioSala(Number(e.target.value))}
+                            style={{ width: "100%" }}
+                          >
+                            {[0, 0.25, 0.5, 0.75].map((q) => {
+                              const v = Math.floor(seleccionSala.horaInicio + 1e-9) + q;
+                              return (
+                                <option key={v} value={v}>
+                                  {formatHora(v)}
+                                </option>
+                              );
+                            })}
+                          </select>
+                        </label>
+                        <label style={{ flex: 1, minWidth: 110 }}>
+                          <span style={{ display: "block", fontSize: 12, color: "#555" }}>Termina</span>
+                          <select
+                            value={seleccionSala.horaFin}
+                            onChange={(e) => cambiarFinSala(Number(e.target.value))}
+                            style={{ width: "100%" }}
+                          >
+                            {finesValidosSala().map((f) => (
+                              <option key={f} value={f}>
+                                {formatHora(f)}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      </div>
+                      <p style={{ fontSize: 12, color: "#0F6E56", margin: "6px 0 0", fontWeight: 600 }}>
+                        ✓ {seleccionSala.fecha} · {formatHora(seleccionSala.horaInicio)} - {formatHora(seleccionSala.horaFin)} (
+                        {duracionSalaSeleccion} h
+                        {horasCobradasSala !== duracionSalaSeleccion ? ` · se cobra${horasCobradasSala === 1 ? "" : "n"} ${horasCobradasSala} h` : ""})
+                        {salaPrecio != null ? ` · $${salaPrecio.toLocaleString("es-MX")}` : ""}
+                      </p>
+                    </>
                   ) : (
                     <p style={{ fontSize: 12, color: "#888", margin: "6px 0 0" }}>Haz click en el calendario para elegir.</p>
                   )}

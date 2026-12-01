@@ -71,13 +71,17 @@ export function salasDelCentro(centro: string, tipoEspacio?: string | null) {
 // La cotización de Sala guarda el horario dentro de `tipo_espacio`, con el
 // formato que produce formatHora() de CotizarForm: "… · 4 horas · 10:00 AM - 2:00 PM".
 export function parseHorarioSala(tipoEspacio: string | null | undefined): { horaInicio: number; horaFin: number } | null {
-  const m = (tipoEspacio || "").match(/(\d{1,2}):00\s*(AM|PM)\s*-\s*(\d{1,2}):00\s*(AM|PM)/i);
+  // Acepta minutos (ej. "11:30 AM") para las reservas en cuartos de hora; las
+  // cotizaciones viejas con ":00" siguen entrando igual. Devuelve horas decimales.
+  const m = (tipoEspacio || "").match(/(\d{1,2}):(\d{2})\s*(AM|PM)\s*-\s*(\d{1,2}):(\d{2})\s*(AM|PM)/i);
   if (!m) return null;
-  const a24 = (h: string, ap: string) => {
+  const a24 = (h: string, min: string, ap: string) => {
     const n = parseInt(h) % 12;
-    return ap.toUpperCase() === "PM" ? n + 12 : n;
+    const base = ap.toUpperCase() === "PM" ? n + 12 : n;
+    return base + (parseInt(min) || 0) / 60;
   };
-  const horaInicio = a24(m[1], m[2]);
-  const horaFin = a24(m[3], m[4]) || 24; // "12:00 AM" al final = medianoche
+  const horaInicio = a24(m[1], m[2], m[3]);
+  let horaFin = a24(m[4], m[5], m[6]);
+  if (horaFin === 0) horaFin = 24; // "12:00 AM" al final = medianoche
   return horaFin > horaInicio ? { horaInicio, horaFin } : null;
 }
