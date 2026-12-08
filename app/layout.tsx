@@ -1,6 +1,7 @@
 import "./globals.css";
 import type { Viewport } from "next";
 import PwaInstalar from "./components/PwaInstalar";
+import SelectorCentro from "./components/SelectorCentro";
 import AppNativa from "./components/AppNativa";
 
 export const metadata = {
@@ -24,6 +25,7 @@ export default function RootLayout({
   return (
     <html lang="es">
       <body>
+        <SelectorCentro />
         {children}
         <PwaInstalar />
         <AppNativa />

@@ -32,12 +32,16 @@ const ETIQUETAS: Record<string, string> = {
   "BosquesOficinaPrivadaMoral.docx": "Oficina Privada / Working Desk · Persona moral",
   "Bosques.pptx": "Cotización · Sala de Juntas",
   "SanTelmoSala.pptx": "Cotización · Sala de Juntas · San Telmo",
+  "PB2Sala.pptx": "Cotización · Sala de Juntas · Puerta Bajío Piso 2",
+  "PB8Sala.pptx": "Cotización · Sala de Juntas · Puerta Bajío Piso 8",
   "P45ZonaASala.pptx": "Cotización · Sala de Juntas · Punto 45 Zona A (6 a 20 personas)",
   "P45ZonaBSala.pptx": "Cotización · Sala de Juntas · Punto 45 Zona B (30 personas)",
-  "BosquesCoworking.pptx": "Cotización · Coworking (Bosques, Punto 45 y San Telmo)",
+  "BosquesCoworking.pptx": "Cotización · Coworking (Bosques, Punto 45, San Telmo y Puerta Bajío Pisos 2 y 8)",
   "BosquesOficinaPrivada.pptx": "Cotización · Oficina Privada / Working Desk",
   "P45OficinaPrivada.pptx": "Cotización · Oficina Privada / Working Desk · Punto 45",
   "SanTelmoOficinaPrivada.pptx": "Cotización · Oficina Privada / Working Desk · San Telmo",
+  "PB2OficinaPrivada.pptx": "Cotización · Oficina Privada / Working Desk · Puerta Bajío Piso 2",
+  "PB8OficinaPrivada.pptx": "Cotización · Oficina Privada / Working Desk · Puerta Bajío Piso 8",
 };
 
 const CARPETA: Record<Plantilla["tipo"], string> = {

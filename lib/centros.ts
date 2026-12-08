@@ -6,8 +6,8 @@ export const UBICACION_POR_CENTRO: Record<string, string | null> = {
   Bosques: "Av Aguascalientes Norte #517 interior 1, Fraccionamiento Bosques del Prado Sur, CP 20130, Aguascalientes, Ags.",
   "Punto 45": "Blvd. a Zacatecas 845, 311 A, 3er piso, Col. Desarrollo Especial Plaza Punto 45, CP 20126, Aguascalientes, Ags.",
   "San Telmo": "Prolongación Gral. Ignacio Zaragoza #4200, edificio 1A, primer piso, Trojes de Alonso, CP 20115, Aguascalientes, Ags.",
-  "Puerta Bajío Piso 2": null,
-  "Puerta Bajío Piso 8": null,
+  "Puerta Bajío Piso 2": "Paseo de los Insurgentes No. 3356, Piso 2, Cumbres del Campestre, CP 37330, León, Gto.",
+  "Puerta Bajío Piso 8": "Paseo de los Insurgentes No. 3356, Piso 8, Cumbres del Campestre, CP 37330, León, Gto.",
   Stadium: null,
   ILEVA: null,
 };
@@ -18,8 +18,8 @@ export const CP_POR_CENTRO: Record<string, string | null> = {
   Bosques: "20130",
   "Punto 45": "20126",
   "San Telmo": "20115",
-  "Puerta Bajío Piso 2": null,
-  "Puerta Bajío Piso 8": null,
+  "Puerta Bajío Piso 2": "37330",
+  "Puerta Bajío Piso 8": "37330",
   Stadium: null,
   ILEVA: null,
 };
