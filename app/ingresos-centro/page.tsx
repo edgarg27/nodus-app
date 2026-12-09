@@ -420,9 +420,12 @@ export default function IngresosCentroPage() {
     let pendiente = 0;
     for (const f of clientesIngreso) {
       if (f.estadoMes === "adelantado") continue;
+      // "Le toca al centro" es el total del mes (renta + adicionales mensuales). Cubierto y
+      // pendiente se miden contra ese total para que los tres números cuadren: antes el
+      // pendiente usaba solo la renta (montoRelevante) y dejaba fuera los adicionales.
       esperado += f.esperado;
-      if (f.estadoMes === "cubierto") cubierto += f.montoRelevante;
-      else pendiente += f.montoRelevante;
+      if (f.estadoMes === "cubierto") cubierto += f.esperado;
+      else pendiente += f.esperado;
     }
     return { esperado: round2(esperado), cubierto: round2(cubierto), pendiente: round2(pendiente) };
   }, [clientesIngreso]);
@@ -771,7 +774,7 @@ export default function IngresosCentroPage() {
                               >
                                 <span className="factura-badge-text" style={{ color: ESTADO_MES_INFO[f.estadoMes].color }}>
                                   {ESTADO_MES_INFO[f.estadoMes].label}
-                                  {f.estadoMes === "pendiente" && ` · $${f.montoRelevante.toLocaleString("es-MX")}`}
+                                  {f.estadoMes === "pendiente" && ` · $${f.esperado.toLocaleString("es-MX")}`}
                                 </span>
                               </span>
                               {f.tieneRecargo && (
