@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/client";
 import ImagenPrivada from "@/app/components/ImagenPrivada";
 import FileDropzone from "./FileDropzone";
 import Link from "next/link";
+import { insertarTicketConFolio } from "@/lib/crearTicket";
 
 type Ticket = {
   id: string;
@@ -107,12 +108,6 @@ export default function SoportePage() {
     setLoadingTickets(false);
   }
 
-  async function generarFolio() {
-    const { count } = await supabase.from("tickets").select("*", { count: "exact", head: true });
-    const numero = ((count || 0) + 1).toString().padStart(4, "0");
-    return `REP-${numero}`;
-  }
-
   // Candado síncrono contra el doble clic (ver tickets/page.tsx): sin él se creaban dos
   // tickets con el mismo folio.
   const enviandoReporte = useRef(false);
@@ -161,14 +156,13 @@ export default function SoportePage() {
       .eq("id", user.id)
       .single();
 
-    const folio = await generarFolio();
-
     // Sube cada archivo al bucket "tickets" y junta las URLs públicas.
     // Si alguno falla, simplemente se omite (best-effort) en vez de
-    // tumbar todo el envío del reporte.
+    // tumbar todo el envío del reporte. El nombre del archivo no depende del
+    // folio (el folio se decide al insertar el ticket).
     const fotosUrls: string[] = [];
     for (const archivo of fotos) {
-      const fileName = `${folio}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${
+      const fileName = `TK-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${
         archivo.name.split(".").pop() || "jpg"
       }`;
       const { error: uploadError } = await supabase.storage
@@ -179,11 +173,9 @@ export default function SoportePage() {
         fotosUrls.push(urlData.publicUrl);
       }
     }
-    const fotoUrl = fotosUrls[0] || null;
 
-    let { error: insertError } = await supabase.from("tickets").insert({
+    const res = await insertarTicketConFolio(supabase, {
       user_id: user.id,
-      folio,
       asunto,
       descripcion,
       categoria,
@@ -192,54 +184,38 @@ export default function SoportePage() {
       cliente_nombre: profile?.nombre,
       cliente_email: profile?.email,
       centro: profile?.centro,
-      foto_url: fotoUrl,
+      foto_url: fotosUrls[0] || null,
       foto_urls: fotosUrls.length > 0 ? fotosUrls : null,
     });
 
-    // Si todavía no corriste la migración que agrega la columna
-    // "foto_urls" (ver nota en TASKS), reintenta sin ese campo para que
-    // el envío del reporte no se rompa mientras tanto.
-    if (insertError && /foto_urls/i.test(insertError.message || "")) {
-      ({ error: insertError } = await supabase.from("tickets").insert({
-        user_id: user.id,
-        folio,
-        asunto,
-        descripcion,
-        categoria,
-        estado: "abierto",
-        urgencia,
-        cliente_nombre: profile?.nombre,
-        cliente_email: profile?.email,
-        centro: profile?.centro,
-        foto_url: fotoUrl,
-      }));
-    }
-
-    if (insertError) {
+    if (!res.ok) {
       setError("No se pudo enviar el reporte. Intenta de nuevo.");
       setLoading(false);
       return;
     }
 
-    // Notificación dentro de la app (campanita) para el staff correspondiente
-    await supabase.from("notificaciones").insert({
-      centro: profile?.centro,
-      tipo: "nuevo_ticket",
-      categoria,
-      mensaje: `${categoria === "sistemas" ? "🖥️" : "🔨"} ${urgencia === "urgente" ? "🔴 URGENTE — " : ""}Nuevo reporte de ${
-        profile?.nombre || "un cliente"
-      }: ${asunto}`,
-    });
-
-    // Notificación por correo (best-effort, no bloquea si falla)
-    try {
-      await fetch("/api/correo/aviso", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ tipo: "nuevo_ticket", folio }),
+    // Si el reporte ya se había guardado (doble envío), no se vuelve a avisar.
+    if (!res.yaExistia) {
+      // Notificación dentro de la app (campanita) para el staff correspondiente
+      await supabase.from("notificaciones").insert({
+        centro: profile?.centro,
+        tipo: "nuevo_ticket",
+        categoria,
+        mensaje: `${categoria === "sistemas" ? "🖥️" : "🔨"} ${urgencia === "urgente" ? "🔴 URGENTE — " : ""}Nuevo reporte de ${
+          profile?.nombre || "un cliente"
+        }: ${asunto}`,
       });
-    } catch {
-      // no crítico
+
+      // Notificación por correo (best-effort, no bloquea si falla)
+      try {
+        await fetch("/api/correo/aviso", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ tipo: "nuevo_ticket", folio: res.folio }),
+        });
+      } catch {
+        // no crítico
+      }
     }
 
     setAsunto("");
