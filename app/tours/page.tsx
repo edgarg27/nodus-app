@@ -13,6 +13,7 @@ type Tour = {
   notas: string | null;
   tipo_espacio_interes: string | null;
   centro?: string | null;
+  registrado_por?: string | null;
 };
 
 const ROLES_GLOBALES = ["sistemas", "superadmin", "gerente", "atencion_cliente", "gerente_ventas"];
@@ -34,7 +35,10 @@ export default function ToursPage() {
   const [loading, setLoading] = useState(true);
   const [centro, setCentro] = useState<string | null>(null);
   const [miRol, setMiRol] = useState("");
+  const [miNombre, setMiNombre] = useState("");
   const [tours, setTours] = useState<Tour[]>([]);
+  // id de quien registró → su nombre, para mostrar "Agendó: …" en cada tour.
+  const [nombresPorId, setNombresPorId] = useState<Record<string, string>>({});
 
   const [mostrarForm, setMostrarForm] = useState(false);
   const [form, setForm] = useState({
@@ -66,8 +70,9 @@ export default function ToursPage() {
       data: { user },
     } = await supabase.auth.getUser();
     if (!user) return;
-    const { data: profile } = await supabase.from("profiles").select("rol, centro").eq("id", user.id).single();
+    const { data: profile } = await supabase.from("profiles").select("rol, centro, nombre").eq("id", user.id).single();
     setMiRol(profile?.rol || "");
+    setMiNombre(profile?.nombre || "");
     const c = profile?.centro || null;
     setCentro(c);
     if (c) setCentroTour(c);
@@ -83,6 +88,15 @@ export default function ToursPage() {
     else if (!ROLES_GLOBALES.includes(rol) && c) query = query.eq("centro", c);
     const { data } = await query;
     setTours(data || []);
+
+    // Nombres de quienes registraron los tours (para "Agendó: …"), en una sola consulta.
+    const ids = Array.from(new Set((data || []).map((t) => t.registrado_por).filter(Boolean))) as string[];
+    if (ids.length) {
+      const { data: perfiles } = await supabase.from("profiles").select("id, nombre").in("id", ids);
+      const mapa: Record<string, string> = {};
+      for (const p of perfiles || []) mapa[p.id] = p.nombre || "";
+      setNombresPorId(mapa);
+    }
   }
 
   // Búsqueda por nombre o teléfono — mismo patrón que /contratos.
@@ -141,12 +155,21 @@ export default function ToursPage() {
       return;
     }
 
-    // Si el tour es para hoy, se manda una notificación de una vez
-    if (form.fecha === hoyISO() && nuevo) {
+    // Se avisa al centro del tour siempre que se agenda (no solo si es para hoy),
+    // diciendo para qué día/hora es y quién lo agendó. Así, si Ventas o San Telmo
+    // agenda un tour en otro centro, a ese centro le llega el aviso.
+    if (nuevo) {
+      const esHoy = form.fecha === hoyISO();
+      const fechaLegible = esHoy
+        ? "hoy"
+        : "el " + new Date(form.fecha + "T00:00:00").toLocaleDateString("es-MX", { day: "numeric", month: "long" });
+      const quien = miNombre ? ` · Lo agendó ${miNombre}` : "";
       await supabase.from("notificaciones").insert({
         centro: centroDestino,
         tipo: "nuevo_tour",
-        mensaje: `Hoy tienes un tour que programaste: ${form.nombre}${form.hora ? ` a las ${form.hora}` : ""}.`,
+        mensaje: `Tour ${fechaLegible}${form.hora ? ` a las ${form.hora}` : ""}: ${form.nombre}${
+          form.tipoEspacioInteres ? ` (${form.tipoEspacioInteres})` : ""
+        }${quien}.`,
       });
     }
 
@@ -356,6 +379,9 @@ export default function ToursPage() {
                       <p style={{ fontSize: 12, color: "#0d1b3e", margin: 0 }}>📌 {t.tipo_espacio_interes}</p>
                     )}
                     {esGlobal && t.centro && <p style={{ fontSize: 12, color: "#888", margin: 0 }}>🏢 {t.centro}</p>}
+                    {t.registrado_por && nombresPorId[t.registrado_por] && (
+                      <p style={{ fontSize: 12, color: "#888", margin: 0 }}>🙋 Agendó: {nombresPorId[t.registrado_por]}</p>
+                    )}
                   </div>
                   <button className="tel-borrar-btn" onClick={() => setBorrandoTourId(t.id)}>
                     🗑
