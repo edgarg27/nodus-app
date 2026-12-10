@@ -7,6 +7,7 @@ import { exportarExcel, exportarExcelPorCentro } from "@/lib/exportExcel";
 import FileDropzone from "../soporte/FileDropzone";
 import Link from "next/link";
 import { CENTROS_POR_ROL, esRolOperaciones } from "@/lib/roles";
+import { insertarTicketConFolio } from "@/lib/crearTicket";
 
 type Ticket = {
   id: string;
@@ -395,14 +396,12 @@ export default function TicketsPage() {
     if (!formReporte.asunto.trim() || !formReporte.descripcion.trim() || !miCentro) return;
     setGuardandoReporte(true);
 
-    const { count } = await supabase.from("tickets").select("*", { count: "exact", head: true });
-    const folio = `REP-${((count || 0) + 1).toString().padStart(4, "0")}`;
-
     // Fotos del reporte: mismo bucket y mismo criterio que usa el cliente en
-    // /soporte (si alguna falla al subir, se omite y el reporte sigue).
+    // /soporte (si alguna falla al subir, se omite y el reporte sigue). El nombre
+    // del archivo no depende del folio (el folio se decide al insertar).
     const fotosUrls: string[] = [];
     for (const archivo of fotosReporte) {
-      const fileName = `${folio}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${
+      const fileName = `TK-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${
         archivo.name.split(".").pop() || "jpg"
       }`;
       const { error: uploadError } = await supabase.storage
@@ -414,9 +413,8 @@ export default function TicketsPage() {
       }
     }
 
-    await supabase.from("tickets").insert({
+    const res = await insertarTicketConFolio(supabase, {
       user_id: miId,
-      folio,
       asunto: formReporte.asunto,
       descripcion: formReporte.descripcion,
       categoria: formReporte.categoria,
@@ -427,22 +425,31 @@ export default function TicketsPage() {
       foto_urls: fotosUrls.length > 0 ? fotosUrls : null,
     });
 
-    await supabase.from("notificaciones").insert({
-      centro: miCentro,
-      tipo: "nuevo_ticket",
-      categoria: formReporte.categoria,
-      mensaje: `${formReporte.categoria === "sistemas" ? "🖥️" : "🔨"} Nuevo reporte de ${miNombre}: ${formReporte.asunto}`,
-    });
+    if (!res.ok) {
+      setGuardandoReporte(false);
+      alert("No se pudo guardar el reporte. Intenta de nuevo.");
+      return;
+    }
 
-    // Igual que cuando lo levanta un cliente, se avisa por correo al área correspondiente
-    try {
-      await fetch("/api/correo/aviso", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ tipo: "nuevo_ticket", folio }),
+    // Si el reporte ya se había guardado (doble envío), no se vuelve a avisar.
+    if (!res.yaExistia) {
+      await supabase.from("notificaciones").insert({
+        centro: miCentro,
+        tipo: "nuevo_ticket",
+        categoria: formReporte.categoria,
+        mensaje: `${formReporte.categoria === "sistemas" ? "🖥️" : "🔨"} Nuevo reporte de ${miNombre}: ${formReporte.asunto}`,
       });
-    } catch {
-      // no crítico
+
+      // Igual que cuando lo levanta un cliente, se avisa por correo al área correspondiente
+      try {
+        await fetch("/api/correo/aviso", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ tipo: "nuevo_ticket", folio: res.folio }),
+        });
+      } catch {
+        // no crítico
+      }
     }
 
     setFormReporte({ asunto: "", descripcion: "", categoria: "sistemas" });

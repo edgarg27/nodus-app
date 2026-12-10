@@ -17,6 +17,18 @@ const ESTADOS: Record<string, { label: string; bg: string; color: string }> = {
   baja: { label: "Dado de baja", bg: "#F0F0F0", color: "#666" },
 };
 
+// Categorías para que el inventario cubra todo lo de un centro, no solo sistemas.
+const CATEGORIAS: Record<string, string> = {
+  mobiliario: "Mobiliario",
+  insumos: "Insumos / Consumibles",
+  computo: "Equipo de cómputo",
+  electronica: "Electrónica",
+  limpieza: "Limpieza",
+  papeleria: "Papelería",
+  cocina: "Cocina / Cafetería",
+  otro: "Otro",
+};
+
 // Cada área tiene su propio inventario (migracion_inventario_por_area.sql):
 // Sistemas, Servicio al Cliente y Operaciones ven solo el suyo;
 // admins/gerente solo el General; la superadmin ve todos para
@@ -39,6 +51,7 @@ type Item = {
   area: Area;
   registrado_por: string | null;
   dispositivo: string;
+  categoria: string | null;
   marca_modelo: string | null;
   numero_serie: string | null;
   cantidad: number;
@@ -93,7 +106,8 @@ export default function InventarioPage() {
               ...(esSuper
                 ? { Área: AREAS[i.area] || i.area, Registró: (i.registrado_por && nombres[i.registrado_por]) || "" }
                 : {}),
-              Dispositivo: i.dispositivo,
+              Artículo: i.dispositivo,
+              Categoría: (i.categoria && CATEGORIAS[i.categoria]) || "",
               "Marca/Modelo": i.marca_modelo || "",
               "Número de serie": i.numero_serie || "",
               Cantidad: i.cantidad,
@@ -113,6 +127,7 @@ export default function InventarioPage() {
   const [mostrarForm, setMostrarForm] = useState(false);
   const [form, setForm] = useState({
     dispositivo: "",
+    categoria: "",
     marca_modelo: "",
     numero_serie: "",
     cantidad: "1",
@@ -179,6 +194,7 @@ export default function InventarioPage() {
     return (
       !q ||
       i.dispositivo.toLowerCase().includes(q) ||
+      (i.categoria && CATEGORIAS[i.categoria]?.toLowerCase().includes(q)) ||
       i.numero_serie?.toLowerCase().includes(q) ||
       i.marca_modelo?.toLowerCase().includes(q) ||
       i.ubicacion?.toLowerCase().includes(q)
@@ -189,7 +205,7 @@ export default function InventarioPage() {
     e.preventDefault();
     setError("");
     if (!centro || !form.dispositivo.trim()) {
-      setError("Ponle un nombre al dispositivo");
+      setError("Ponle un nombre al artículo");
       return;
     }
     setGuardando(true);
@@ -202,6 +218,7 @@ export default function InventarioPage() {
       centro,
       area: esSuper ? form.area : areaPropia(miRol),
       dispositivo: form.dispositivo,
+      categoria: form.categoria || null,
       marca_modelo: form.marca_modelo || null,
       numero_serie: form.numero_serie || null,
       cantidad: Number(form.cantidad) || 1,
@@ -219,6 +236,7 @@ export default function InventarioPage() {
 
     setForm({
       dispositivo: "",
+      categoria: "",
       marca_modelo: "",
       numero_serie: "",
       cantidad: "1",
@@ -294,7 +312,7 @@ export default function InventarioPage() {
           <>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
               <p className="panel-section-label" style={{ margin: 0 }}>
-                Equipo registrado ({items.length})
+                Artículos registrados ({items.length})
               </p>
               <div style={{ display: "flex", gap: 8 }}>
                 <button
@@ -309,7 +327,8 @@ export default function InventarioPage() {
                             ...(esSuper
                               ? { Área: AREAS[i.area] || i.area, Registró: (i.registrado_por && nombrePorId[i.registrado_por]) || "" }
                               : {}),
-                            Dispositivo: i.dispositivo,
+                            Artículo: i.dispositivo,
+                            Categoría: (i.categoria && CATEGORIAS[i.categoria]) || "",
                             "Marca/Modelo": i.marca_modelo || "",
                             "Número de serie": i.numero_serie || "",
                             Cantidad: i.cantidad,
@@ -336,17 +355,25 @@ export default function InventarioPage() {
               <form className="form-card" onSubmit={guardarItem}>
                 <div className="tel-form-grid">
                   <input
-                    placeholder="Dispositivo (ej. Switch 24 puertos)"
+                    placeholder="Artículo (ej. silla, garrafón, monitor)"
                     value={form.dispositivo}
                     onChange={(e) => setForm({ ...form, dispositivo: e.target.value })}
                   />
+                  <select value={form.categoria} onChange={(e) => setForm({ ...form, categoria: e.target.value })}>
+                    <option value="">Categoría (opcional)</option>
+                    {Object.entries(CATEGORIAS).map(([k, v]) => (
+                      <option key={k} value={k}>
+                        {v}
+                      </option>
+                    ))}
+                  </select>
                   <input
-                    placeholder="Marca / Modelo"
+                    placeholder="Marca / Modelo (opcional)"
                     value={form.marca_modelo}
                     onChange={(e) => setForm({ ...form, marca_modelo: e.target.value })}
                   />
                   <input
-                    placeholder="Número de serie"
+                    placeholder="Número de serie (opcional)"
                     value={form.numero_serie}
                     onChange={(e) => setForm({ ...form, numero_serie: e.target.value })}
                   />
@@ -358,7 +385,7 @@ export default function InventarioPage() {
                     onChange={(e) => setForm({ ...form, cantidad: e.target.value })}
                   />
                   <input
-                    placeholder="Ubicación (ej. Site, Piso 2)"
+                    placeholder="Ubicación (ej. Recepción, Bodega, Piso 2)"
                     value={form.ubicacion}
                     onChange={(e) => setForm({ ...form, ubicacion: e.target.value })}
                   />
@@ -392,7 +419,7 @@ export default function InventarioPage() {
 
             <input
               type="text"
-              placeholder="Buscar por dispositivo, serie, marca o ubicación..."
+              placeholder="Buscar por artículo, categoría, serie, marca o ubicación..."
               value={busqueda}
               onChange={(e) => setBusqueda(e.target.value)}
               style={{ border: "1px solid #eee", borderRadius: 10, padding: "10px 12px", fontSize: 14 }}
@@ -405,7 +432,8 @@ export default function InventarioPage() {
                 <table className="inv-table">
                   <thead>
                     <tr>
-                      <th>Dispositivo</th>
+                      <th>Artículo</th>
+                      <th>Categoría</th>
                       <th>Marca/Modelo</th>
                       <th>N° Serie</th>
                       <th>Cant.</th>
@@ -422,6 +450,7 @@ export default function InventarioPage() {
                       return (
                         <tr key={i.id}>
                           <td style={{ fontWeight: 600 }}>{i.dispositivo}</td>
+                          <td>{(i.categoria && CATEGORIAS[i.categoria]) || "—"}</td>
                           <td>{i.marca_modelo || "—"}</td>
                           <td style={{ fontFamily: "monospace" }}>{i.numero_serie || "—"}</td>
                           <td>{i.cantidad}</td>
