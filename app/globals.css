@@ -11169,3 +11169,11 @@ a.stat-card {
   width: 100%;
   box-sizing: border-box;
 }
+
+/* Barra de la admin que lleva más de un centro (app/components/SelectorCentro.tsx) */
+.selector-centro { position: sticky; top: 0; z-index: 30; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; padding: 6px 12px; padding-top: calc(6px + env(safe-area-inset-top)); background: #0d1b3e; color: #fff; font-size: 13px; }
+.selector-centro-btn { border: 1px solid rgba(255, 255, 255, 0.35); background: transparent; color: #fff; border-radius: 999px; padding: 5px 14px; font-size: 13px; font-family: inherit; cursor: pointer; }
+.selector-centro-btn.activo { background: #f07e3a; border-color: #f07e3a; font-weight: 700; cursor: default; }
+.selector-centro-btn:disabled { opacity: 0.6; cursor: wait; }
+.selector-centro-error { color: #ffc9c9; }
+@media print { .selector-centro { display: none; } }

@@ -26,20 +26,29 @@ import { marcarOficinasEnLayout } from "./layoutOficinas";
 const PLANTILLAS: Record<string, Record<string, string>> = {
   // La de Coworking es general (trae los contactos de todos los centros): Punto 45 y San Telmo
   // usan la misma que Bosques. Si Diseño la cambia en /diseno/plantillas, cambia para los tres.
-  coworking: { Bosques: "BosquesCoworking.pptx", "Punto 45": "BosquesCoworking.pptx", "San Telmo": "BosquesCoworking.pptx" },
+  coworking: {
+    Bosques: "BosquesCoworking.pptx", "Punto 45": "BosquesCoworking.pptx",
+    "San Telmo": "BosquesCoworking.pptx",
+    "Puerta Bajío Piso 2": "BosquesCoworking.pptx",
+    "Puerta Bajío Piso 8": "BosquesCoworking.pptx",
+  },
   // Punto 45 y San Telmo usan la misma plantilla que Bosques con sus datos y su plano (diapositiva 3;
   // en Punto 45 son dos imágenes, Zona A y Zona B), pero con una diapositiva menos antes de la tabla:
-  // por eso la tabla no siempre es la diapositiva 5 (ver slideDeLaTabla). Sus planos todavía no están
-  // medidos en lib/layoutOficinas.ts, así que las oficinas cotizadas no se marcan en ellos.
+  // por eso la tabla no siempre es la diapositiva 5 (ver slideDeLaTabla). Puerta Bajío Piso 2 y Piso 8
+  // tienen su propia plantilla, armada igual. Los planos medidos están en lib/layoutOficinas.ts.
   "oficina privada": {
     Bosques: "BosquesOficinaPrivada.pptx",
     "Punto 45": "P45OficinaPrivada.pptx",
     "San Telmo": "SanTelmoOficinaPrivada.pptx",
+    "Puerta Bajío Piso 2": "PB2OficinaPrivada.pptx",
+    "Puerta Bajío Piso 8": "PB8OficinaPrivada.pptx",
   },
   "working desk": {
     Bosques: "BosquesOficinaPrivada.pptx",
     "Punto 45": "P45OficinaPrivada.pptx",
     "San Telmo": "SanTelmoOficinaPrivada.pptx",
+    "Puerta Bajío Piso 2": "PB2OficinaPrivada.pptx",
+    "Puerta Bajío Piso 8": "PB8OficinaPrivada.pptx",
   },
 };
 

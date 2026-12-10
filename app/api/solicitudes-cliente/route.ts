@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabaseAdmin";
 import { enviarCorreo } from "@/lib/email";
+import { correosAdminsDeCentro } from "@/lib/centrosPermitidos";
 
 // Un cliente (con sesión) le manda una solicitud al staff desde Mi Contrato:
 // renovar, más horas de sala, cambiar/ampliar espacio u otra cosa. Se guarda,
@@ -91,18 +92,16 @@ export async function POST(req: NextRequest) {
       mensaje: `📨 ${perfil.nombre || "Un cliente"} mandó una solicitud: ${TIPOS[tipo]} — revisa la pestaña Solicitudes.`,
     });
 
-    const { data: admins } = await admin.from("profiles").select("email").eq("rol", "admin").eq("centro", centro);
+    const admins = await correosAdminsDeCentro(admin, centro);
     const html = `
       <p>El cliente <strong>${perfil.nombre || "—"}</strong> (${perfil.email || "sin correo"}${
       perfil.telefono ? ` · ${perfil.telefono}` : ""
-    }) mandó una solicitud desde su panel:</p>
+    }) de <strong>${centro}</strong> mandó una solicitud desde su panel:</p>
       <p><strong>${TIPOS[tipo]}</strong></p>
       ${mensaje ? `<p>Mensaje: ${mensaje.replace(/</g, "&lt;")}</p>` : ""}
       <p>Puedes verla y marcarla como atendida en la pestaña <strong>Solicitudes</strong> del Panel de Centro.</p>`;
-    for (const a of admins || []) {
-      if (a.email) {
-        await enviarCorreo({ to: a.email, subject: `Solicitud de cliente: ${TIPOS[tipo]}`, html });
-      }
+    for (const to of admins) {
+      await enviarCorreo({ to, subject: `Solicitud de cliente: ${TIPOS[tipo]}`, html });
     }
   }
 

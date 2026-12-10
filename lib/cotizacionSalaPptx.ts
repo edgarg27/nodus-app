@@ -27,13 +27,15 @@ import { cargarArchivoPlantilla } from "./plantillasStorage";
 //         con un 2º renglón YA PREPARADO EN BLANCO (sin ningún <a:t>) para
 //         un segundo concepto — se usa para el Coffee Break opcional.
 //       · tabla-resumen (Subtotal/IVA/Total), cada valor es un "$" suelto.
-// San Telmo y Punto 45 traen una diapositiva más de fotos antes de la tabla (queda en la 5, no en
+// San Telmo, Punto 45 y Puerta Bajío Pisos 2 y 8 traen una diapositiva más de fotos antes de la tabla (queda en la 5, no en
 // la 4) y fotos de varias salas con su aforo; por eso la tabla se busca por su texto (slideDe).
 // Punto 45 tiene dos plantillas: Zona A (salas de 6, 8, 10 y 20 personas) y Zona B (aula de 30).
 const PLANTILLAS: Record<string, string> = {
   Bosques: "Bosques.pptx",
   "San Telmo": "SanTelmoSala.pptx",
   "Punto 45": "P45ZonaASala.pptx",
+  "Puerta Bajío Piso 2": "PB2Sala.pptx",
+  "Puerta Bajío Piso 8": "PB8Sala.pptx",
 };
 
 function archivoPlantilla(centro: string, tamano: string) {
