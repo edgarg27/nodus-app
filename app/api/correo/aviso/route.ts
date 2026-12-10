@@ -1,3 +1,4 @@
+import { correosAdminsDeCentro } from "@/lib/centrosPermitidos";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabaseAdmin";
@@ -187,7 +188,7 @@ export async function POST(req: NextRequest) {
 
     if (tipo === "nueva_reservacion") {
       if (!esPersonal && r.user_id !== session.user.id) return NextResponse.json({ error: "No autorizado" }, { status: 403 });
-      const { data: admins } = await admin.from("profiles").select("email").eq("rol", "admin").eq("centro", r.centro);
+      const admins = await correosAdminsDeCentro(admin, r.centro);
       const html = plantillaAviso({
         etiqueta: "Nueva reservación",
         titulo: `${cliente?.nombre || "Un cliente"} pidió ${r.espacio}`,
@@ -195,7 +196,7 @@ export async function POST(req: NextRequest) {
         parrafos: ["Confírmala o recházala desde el panel del centro."],
         boton: { texto: "Abrir reservaciones", url: LINK.centro },
       });
-      return listo(await enviarAVarios((admins || []).map((a) => a.email).filter(Boolean), `Nueva reservación: ${r.espacio} · ${r.fecha}`, html));
+      return listo(await enviarAVarios(admins, `Nueva reservación: ${r.espacio} · ${r.fecha}`, html));
     }
 
     if (!esPersonal) return NextResponse.json({ error: "No autorizado" }, { status: 403 });

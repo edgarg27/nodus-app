@@ -1,3 +1,4 @@
+import { correosAdminsDeCentro } from "@/lib/centrosPermitidos";
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabaseAdmin";
 import { enviarCorreo } from "@/lib/email";
@@ -87,8 +88,7 @@ export async function POST(req: NextRequest) {
   });
 
   // 2) Correo a los admins del centro con todos los detalles de la solicitud.
-  const { data: admins } = await admin.from("profiles").select("email").eq("rol", "admin").eq("centro", centro);
-  const destinos = Array.from(new Set((admins || []).map((a) => a.email).filter(Boolean))) as string[];
+  const destinos = await correosAdminsDeCentro(admin, centro);
 
   if (destinos.length > 0) {
     const fila = (k: string, v?: string) => (v ? `<tr><td style="padding:4px 12px 4px 0;color:#666">${k}</td><td><strong>${esc(v)}</strong></td></tr>` : "");
