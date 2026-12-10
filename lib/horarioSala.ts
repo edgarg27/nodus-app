@@ -49,6 +49,7 @@ export const SALAS_POR_CENTRO: Record<string, string[]> = {
   "San Telmo": ["Sala de 6 personas", "Sala de 10 personas", "Sala de 20 personas"],
   "Puerta Bajío Piso 2": ["Sala de 6 personas", "Sala de 10 personas", "Sala de 20 personas"],
   "Puerta Bajío Piso 8": ["Sala de 6 personas", "Sala de 10 personas", "Sala de 20 personas"],
+  Stadium: ["Sala de 6 personas", "Sala de 10 personas", "Sala de 20 personas"],
 };
 const SALAS_DEFAULT = ["Sala de Juntas A", "Sala de Juntas B"];
 

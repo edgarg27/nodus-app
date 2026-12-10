@@ -1,10 +1,9 @@
 -- =====================================================================
 -- Puerta Bajío Piso 8 (León): planes de oficina y oficinas, igual que Piso 2.
 --
--- Planes (mismos precios que Piso 2; en la descripción va el precio con
--- descuento autorizado):
---   Nova $8,900 (desc. $8,010) · Star $14,600 (desc. $13,140)
---   Platino $17,800 (desc. $16,020) · Premium $22,000 (desc. $19,800)
+-- Planes (mismos precios fijos que Piso 2, sin IVA):
+--   Nova $8,900 · Star $14,600
+--   Platino $17,800 · Premium $22,000
 --   Horas de sala de juntas: 6 / 8 / 10 / 12.
 --
 -- Oficinas (plano de Piso 8 + tabla de precios; cada una toma el precio de su plan):
@@ -27,10 +26,10 @@ insert into public.paquetes (
 select 'Puerta Bajío Piso 8', p.nombre, p.precio, p.descripcion, p.horas, 'Oficina Privada',
   null, null, null, p.precio, 0, false
 from (values
-  ('Nova',    8900,  'Precio con descuento autorizado: $8,010',  6),
-  ('Star',    14600, 'Precio con descuento autorizado: $13,140', 8),
-  ('Platino', 17800, 'Precio con descuento autorizado: $16,020', 10),
-  ('Premium', 22000, 'Precio con descuento autorizado: $19,800', 12)
+  ('Nova',    8900,  null,  6),
+  ('Star',    14600, null, 8),
+  ('Platino', 17800, null, 10),
+  ('Premium', 22000, null, 12)
 ) as p(nombre, precio, descripcion, horas)
 where not exists (
   select 1 from public.paquetes ya

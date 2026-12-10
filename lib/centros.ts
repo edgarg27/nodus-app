@@ -8,7 +8,7 @@ export const UBICACION_POR_CENTRO: Record<string, string | null> = {
   "San Telmo": "Prolongación Gral. Ignacio Zaragoza #4200, edificio 1A, primer piso, Trojes de Alonso, CP 20115, Aguascalientes, Ags.",
   "Puerta Bajío Piso 2": "Paseo de los Insurgentes No. 3356, Piso 2, Cumbres del Campestre, CP 37330, León, Gto.",
   "Puerta Bajío Piso 8": "Paseo de los Insurgentes No. 3356, Piso 8, Cumbres del Campestre, CP 37330, León, Gto.",
-  Stadium: null,
+  Stadium: "Blvd. Adolfo López Mateos No. 1702, Piso 4, DP07A, La Martinica, CP 37500, León, Gto.",
   ILEVA: null,
 };
 
@@ -20,7 +20,7 @@ export const CP_POR_CENTRO: Record<string, string | null> = {
   "San Telmo": "20115",
   "Puerta Bajío Piso 2": "37330",
   "Puerta Bajío Piso 8": "37330",
-  Stadium: null,
+  Stadium: "37500",
   ILEVA: null,
 };
 

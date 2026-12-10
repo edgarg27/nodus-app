@@ -31,17 +31,19 @@ const PLANTILLAS: Record<string, Record<string, string>> = {
     "San Telmo": "BosquesCoworking.pptx",
     "Puerta Bajío Piso 2": "BosquesCoworking.pptx",
     "Puerta Bajío Piso 8": "BosquesCoworking.pptx",
+    Stadium: "BosquesCoworking.pptx",
   },
   // Punto 45 y San Telmo usan la misma plantilla que Bosques con sus datos y su plano (diapositiva 3;
   // en Punto 45 son dos imágenes, Zona A y Zona B), pero con una diapositiva menos antes de la tabla:
-  // por eso la tabla no siempre es la diapositiva 5 (ver slideDeLaTabla). Puerta Bajío Piso 2 y Piso 8
-  // tienen su propia plantilla, armada igual. Los planos medidos están en lib/layoutOficinas.ts.
+  // por eso la tabla no siempre es la diapositiva 5 (ver slideDeLaTabla). Puerta Bajío Piso 2, Piso 8 y
+  // Stadium tienen su propia plantilla, armada igual. Los planos medidos están en lib/layoutOficinas.ts.
   "oficina privada": {
     Bosques: "BosquesOficinaPrivada.pptx",
     "Punto 45": "P45OficinaPrivada.pptx",
     "San Telmo": "SanTelmoOficinaPrivada.pptx",
     "Puerta Bajío Piso 2": "PB2OficinaPrivada.pptx",
     "Puerta Bajío Piso 8": "PB8OficinaPrivada.pptx",
+    Stadium: "StadiumOficinaPrivada.pptx",
   },
   "working desk": {
     Bosques: "BosquesOficinaPrivada.pptx",
@@ -49,6 +51,7 @@ const PLANTILLAS: Record<string, Record<string, string>> = {
     "San Telmo": "SanTelmoOficinaPrivada.pptx",
     "Puerta Bajío Piso 2": "PB2OficinaPrivada.pptx",
     "Puerta Bajío Piso 8": "PB8OficinaPrivada.pptx",
+    Stadium: "StadiumOficinaPrivada.pptx",
   },
 };
 
