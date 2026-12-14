@@ -1,11 +1,22 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabaseAdmin";
 import { enviarCorreoTarjeta } from "@/lib/correoTarjetaFidelidad";
+import { checkRateLimit, ipDeRequest } from "@/lib/rateLimit";
+
+// Endpoint público que manda correos y escribe notificaciones: límite por IP
+// para que no sirva para llenar de spam la bandeja de las admins (o la de un
+// correo ajeno). Mismo criterio que /api/notificar-solicitud-invitado.
+const MAX_AVISOS = 10;
+const VENTANA_MS = 10 * 60 * 1000;
 
 // Endpoint público (sin sesión) — lo llama /tarjeta-fidelidad justo después
 // de crear la tarjeta, para avisarle al centro. Mismo patrón que
 // /api/notificar-solicitud-invitado.
 export async function POST(req: NextRequest) {
+  if (!checkRateLimit(`tarjeta-fidelidad:${ipDeRequest(req.headers)}`, MAX_AVISOS, VENTANA_MS)) {
+    return NextResponse.json({ error: "Demasiadas solicitudes. Intenta más tarde." }, { status: 429 });
+  }
+
   const body = await req.json().catch(() => null);
   const centro = body?.centro as string | undefined;
   const nombre = body?.nombre as string | undefined;
