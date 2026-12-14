@@ -8,7 +8,22 @@
 		X-Content-Type-Options "nosniff"
 		X-Frame-Options "SAMEORIGIN"
 		Referrer-Policy "strict-origin-when-cross-origin"
-		-Server
+		# CSP conservadora: endurece sin tocar de dónde se cargan scripts ni a
+		# qué servidores se conecta la app, porque los pagos usan OpenPay (carga
+		# scripts desde resources.openpay.mx y su antifraude se conecta a varios
+		# dominios); restringir eso rompería el cobro con tarjeta. Lo que sí se
+		# fija aquí no afecta nada de lo que la app ya usa:
+		#  - object-src 'none': prohíbe <object>/<embed> (plugins) — vector de ataque sin uso legítimo aquí.
+		#  - base-uri 'self': impide inyectar un <base> que redirija rutas relativas.
+		#  - frame-ancestors 'self': evita que la app se incruste en otro sitio (clickjacking); equivale al X-Frame-Options de arriba.
+		# Una CSP completa (acotar script-src/connect-src con la lista de dominios
+		# de OpenPay y Supabase) queda como mejora aparte: requiere probar el flujo
+		# de pago porque el antifraude de OpenPay es sensible a eso.
+		Content-Security-Policy "object-src 'none'; base-uri 'self'; frame-ancestors 'self'"
+		# Apaga funciones del navegador que la app no usa, para que ninguna página
+		# (ni un script de terceros) pueda pedirlas. No se tocan pagos ni cámara
+		# porque el código no usa la Payment Request API ni getUserMedia.
+		Permissions-Policy "geolocation=(), microphone=(), camera=(), browsing-topics=()"
 	}
 
 	# Caddy reemplaza el encabezado X-Forwarded-For con la IP real de quien visita: es la
