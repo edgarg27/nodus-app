@@ -445,14 +445,11 @@ export default function CotizarForm({
   }, [clienteId]);
 
   // ---------- Tipo de espacio / Oficina o Paquete ----------
-  // Working Desk no se ofrece en Bosques (ahí no existen; solo hay una
-  // oficina de ese tipo registrada como placeholder, sin contratos) — en los
-  // demás centros sigue apareciendo igual.
+  // Cada centro ofrece los tipos de espacio que tiene dados de alta (Working Desk solo
+  // donde hay lugares de ese tipo).
   const tiposEspacioDisponibles = useMemo(() => {
-    return Array.from(new Set(oficinas.map((o) => o.tipo).filter(Boolean)))
-      .filter((t) => !(centro === "Bosques" && t.trim().toLowerCase() === "working desk"))
-      .sort();
-  }, [oficinas, centro]);
+    return Array.from(new Set(oficinas.map((o) => o.tipo).filter(Boolean))).sort();
+  }, [oficinas]);
 
   const [tipoEspacio, setTipoEspacio] = useState("");
 

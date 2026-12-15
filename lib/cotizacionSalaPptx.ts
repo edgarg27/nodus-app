@@ -37,6 +37,7 @@ const PLANTILLAS: Record<string, string> = {
   "Puerta Bajío Piso 2": "PB2Sala.pptx",
   "Puerta Bajío Piso 8": "PB8Sala.pptx",
   Stadium: "StadiumSala.pptx",
+  ILEVA: "ILEVASala.pptx",
 };
 
 function archivoPlantilla(centro: string, tamano: string) {

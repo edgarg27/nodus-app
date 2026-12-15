@@ -170,7 +170,8 @@ export default function AdminPanel({
   const [posResumen, setPosResumen] = useState(1);
   const [animandoResumen, setAnimandoResumen] = useState(false);
   // Centros que lleva esta admin (más de uno solo si está en centros_permitidos).
-  const [centrosAdmin, setCentrosAdmin] = useState<string[]>([]);
+  // null mientras carga: así el saludo no enseña "Equipo ..." y luego cambia al nombre.
+  const [centrosAdmin, setCentrosAdmin] = useState<string[] | null>(null);
   const moviendoResumen = useRef(false);
 
   function moverResumen(dir: -1 | 1) {
@@ -515,7 +516,7 @@ export default function AdminPanel({
   }
 
   function esDeOtroCentro(n: Notificacion) {
-    return !!n.centro && n.centro !== centro && centrosAdmin.includes(n.centro);
+    return !!n.centro && n.centro !== centro && !!centrosAdmin?.includes(n.centro);
   }
 
   // El aviso puede ser del otro centro que lleva: se cambia a ese antes de abrirlo.
@@ -1063,7 +1064,9 @@ export default function AdminPanel({
               : rol === "admin"
               ? // La cuenta admin de cada centro es del equipo, no de una persona; la que lleva
                 // varios centros (centros_permitidos) sí es de una persona y se le saluda por su nombre.
-                centrosAdmin.length > 1 && nombre.trim()
+                centrosAdmin === null
+                ? "Bienvenida"
+                : centrosAdmin.length > 1 && nombre.trim()
                 ? `Bienvenida, ${nombre.trim().split(/\s+/)[0]}`
                 : centro
                 ? `Bienvenida, Equipo ${centro}`
@@ -1118,7 +1121,7 @@ export default function AdminPanel({
                         >
                           ✕
                         </button>
-                        {centrosAdmin.length > 1 && n.centro && (
+                        {(centrosAdmin?.length ?? 0) > 1 && n.centro && (
                           <p className="notif-item-fecha" style={{ fontWeight: 700 }}>🏢 {n.centro}</p>
                         )}
                         <p className="notif-item-msg">{n.mensaje}</p>
