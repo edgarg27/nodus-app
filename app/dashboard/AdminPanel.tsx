@@ -2326,6 +2326,16 @@ export default function AdminPanel({
               </div>
             ) : (
               <div>
+                <div className="modal-row">
+                  <span className="modal-label">ID de usuario</span>
+                  <span
+                    className="modal-val"
+                    style={{ fontFamily: "monospace", fontSize: 12, userSelect: "all", wordBreak: "break-all", textAlign: "right" }}
+                    title="Identificador único del usuario"
+                  >
+                    {clienteSeleccionado.id}
+                  </span>
+                </div>
                 {clienteSeleccionado.empresa && (
                   <div className="modal-row">
                     <span className="modal-label">Empresa</span>
