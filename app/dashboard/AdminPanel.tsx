@@ -37,6 +37,7 @@ const CORREOS_BIENVENIDA = ["mflores@nodusbc.mx"];
 
 type Cliente = {
   id: string;
+  numero_usuario?: string | null;
   nombre: string;
   email: string;
   centro: string | null;
@@ -2327,13 +2328,13 @@ export default function AdminPanel({
             ) : (
               <div>
                 <div className="modal-row">
-                  <span className="modal-label">ID de usuario</span>
+                  <span className="modal-label">Número de usuario</span>
                   <span
                     className="modal-val"
-                    style={{ fontFamily: "monospace", fontSize: 12, userSelect: "all", wordBreak: "break-all", textAlign: "right" }}
-                    title="Identificador único del usuario"
+                    style={{ fontFamily: "monospace", userSelect: "all" }}
+                    title="Número único del usuario"
                   >
-                    {clienteSeleccionado.id}
+                    {clienteSeleccionado.numero_usuario || "-"}
                   </span>
                 </div>
                 {clienteSeleccionado.empresa && (
