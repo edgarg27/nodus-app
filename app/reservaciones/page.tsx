@@ -948,7 +948,7 @@ function ReservacionesInner() {
                 <div className="resumen-reserva-row" style={{ display: "flex", gap: 8, alignItems: "flex-end", flexWrap: "wrap" }}>
                   <label style={{ flex: 1, minWidth: 110 }}>
                     <span className="resumen-reserva-label" style={{ display: "block" }}>Inicio</span>
-                    <select value={seleccion.horaInicio} onChange={(e) => cambiarInicio(Number(e.target.value))} style={{ width: "100%" }}>
+                    <select className="resumen-reserva-select" value={seleccion.horaInicio} onChange={(e) => cambiarInicio(Number(e.target.value))}>
                       {[0, 0.25, 0.5, 0.75].map((q) => {
                         const v = Math.floor(seleccion.horaInicio + 1e-9) + q;
                         return (
@@ -961,7 +961,7 @@ function ReservacionesInner() {
                   </label>
                   <label style={{ flex: 1, minWidth: 110 }}>
                     <span className="resumen-reserva-label" style={{ display: "block" }}>Termina</span>
-                    <select value={seleccion.horaFin} onChange={(e) => cambiarFin(Number(e.target.value))} style={{ width: "100%" }}>
+                    <select className="resumen-reserva-select" value={seleccion.horaFin} onChange={(e) => cambiarFin(Number(e.target.value))}>
                       {finesValidos().map((f) => (
                         <option key={f} value={f}>
                           {formatHora(f)}

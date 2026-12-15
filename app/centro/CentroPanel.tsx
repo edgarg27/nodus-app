@@ -2966,7 +2966,7 @@ export default function CentroPanel({
                         <div className="resumen-reserva-row" style={{ display: "flex", gap: 8, alignItems: "flex-end", flexWrap: "wrap" }}>
                           <label style={{ flex: 1, minWidth: 110 }}>
                             <span className="resumen-reserva-label" style={{ display: "block" }}>Inicio</span>
-                            <select value={calSeleccion.horaInicio} onChange={(e) => calCambiarInicio(Number(e.target.value))} style={{ width: "100%" }}>
+                            <select className="resumen-reserva-select" value={calSeleccion.horaInicio} onChange={(e) => calCambiarInicio(Number(e.target.value))}>
                               {[0, 0.25, 0.5, 0.75].map((q) => {
                                 const v = Math.floor(calSeleccion.horaInicio + 1e-9) + q;
                                 return (
@@ -2979,7 +2979,7 @@ export default function CentroPanel({
                           </label>
                           <label style={{ flex: 1, minWidth: 110 }}>
                             <span className="resumen-reserva-label" style={{ display: "block" }}>Termina</span>
-                            <select value={calSeleccion.horaFin} onChange={(e) => calCambiarFin(Number(e.target.value))} style={{ width: "100%" }}>
+                            <select className="resumen-reserva-select" value={calSeleccion.horaFin} onChange={(e) => calCambiarFin(Number(e.target.value))}>
                               {calFinesValidos().map((f) => (
                                 <option key={f} value={f}>
                                   {calFormatHora(f)}

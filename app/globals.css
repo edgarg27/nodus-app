@@ -2833,6 +2833,43 @@ a.stat-card {
   font-weight: 600;
 }
 
+.resumen-reserva-select {
+  width: 100%;
+  margin-top: 5px;
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  background-color: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 10px;
+  padding: 10px 36px 10px 12px;
+  cursor: pointer;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'/></svg>");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.resumen-reserva-select:hover {
+  background-color: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.38);
+}
+
+.resumen-reserva-select:focus {
+  outline: none;
+  border-color: #f07e3a;
+  box-shadow: 0 0 0 3px rgba(240, 126, 58, 0.28);
+}
+
+/* La lista desplegable usa estilo del sistema: texto oscuro sobre blanco para que se lea */
+.resumen-reserva-select option {
+  color: #0d1b3e;
+  background: #fff;
+}
+
 .nota-info {
   background: rgba(240, 126, 58, 0.15);
   border-radius: 8px;
