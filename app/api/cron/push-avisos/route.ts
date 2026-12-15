@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabaseAdmin";
+import { usuariosConCentroPermitido } from "@/lib/centrosPermitidos";
 import { pushConfigurado, enviarPush, destinatariosDeAviso, urlDeAviso, esAvisoDePersonal } from "@/lib/push";
 
 // Manda al celular los avisos nuevos de la campana (tabla notificaciones). Se llama cada pocos
@@ -42,15 +43,20 @@ export async function POST(req: NextRequest) {
     if (destinos.length === 0) continue;
     conDestino++;
     const personal = esAvisoDePersonal(n.tipo);
-    const r = await enviarPush(admin, destinos, {
-      title: "Nodus",
-      body: String(n.mensaje || "Tienes un aviso nuevo").slice(0, 180),
-      url: urlDeAviso(n, personal),
-      tag: String(n.id),
-    });
-    enviados += r.enviados;
-    fallidos += r.fallidos;
-    borrados += r.borrados;
+    // A quien lleva varios centros se le dice de cuál es el aviso.
+    const deVarios = personal ? new Set(await usuariosConCentroPermitido(admin, n.centro)) : new Set<string>();
+    const mensaje = String(n.mensaje || "Tienes un aviso nuevo");
+    const grupos: [string[], string][] = [
+      [destinos.filter((id) => !deVarios.has(id)), mensaje],
+      [destinos.filter((id) => deVarios.has(id)), `${n.centro}: ${mensaje}`],
+    ];
+    for (const [ids, body] of grupos) {
+      if (ids.length === 0) continue;
+      const r = await enviarPush(admin, ids, { title: "Nodus", body: body.slice(0, 180), url: urlDeAviso(n, personal), tag: String(n.id) });
+      enviados += r.enviados;
+      fallidos += r.fallidos;
+      borrados += r.borrados;
+    }
   }
   return NextResponse.json({ ok: true, configurado: true, revisados, conDestino, enviados, fallidos, suscripcionesBorradas: borrados });
 }

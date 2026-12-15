@@ -1,0 +1,11 @@
+-- =====================================================================
+-- Centro inicial de una admin que lleva varios centros.
+--
+-- Cada cuenta puede cambiarse entre sus centros (centros_permitidos), pero al iniciar
+-- sesión entra en su centro inicial (fila con inicial = true), no en el último que dejó
+-- abierto. La app lo aplica en app/api/mi-centro (POST { inicial: true }) al iniciar sesión.
+-- Las cuentas sin centro inicial marcado se quedan como están.
+--
+-- Rollback: alter table public.centros_permitidos drop column inicial;
+-- =====================================================================
+alter table public.centros_permitidos add column if not exists inicial boolean not null default false;

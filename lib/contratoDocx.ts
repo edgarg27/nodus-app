@@ -74,6 +74,24 @@ const DOMICILIO_INMUEBLE: Record<string, { inicio: string; fin: string }> = {
     inicio: "Prolongación Gral. Ignacio Zaragoza #4200 edificio 1A, primer piso, interior ",
     fin: ", Trojes de Alonso, 20115 Aguascalientes, Ags.",
   },
+  // León e ILEVA usan los mismos machotes de NBC Company; solo cambia el inmueble. Los tribunales
+  // y la ciudad de firma del machote se quedan como están (Aguascalientes).
+  "Puerta Bajío Piso 2": {
+    inicio: "Paseo de los Insurgentes No. 3356, Piso 2, interior ",
+    fin: ", Cumbres del Campestre, CP 37330, León, Gto.",
+  },
+  "Puerta Bajío Piso 8": {
+    inicio: "Paseo de los Insurgentes No. 3356, Piso 8, interior ",
+    fin: ", Cumbres del Campestre, CP 37330, León, Gto.",
+  },
+  Stadium: {
+    inicio: "Blvd. Adolfo López Mateos No. 1702, Piso 4, DP07A, interior ",
+    fin: ", La Martinica, CP 37500, León, Gto.",
+  },
+  ILEVA: {
+    inicio: "Av. Parque Chapultepec No. 1610, Int. 3, oficina ",
+    fin: ", Privadas del Pedregal, CP 78295, San Luis Potosí, S.L.P.",
+  },
 };
 
 export function centroTienePlantillaContrato(tipoEspacio: TipoEspacioContrato, centro: string) {

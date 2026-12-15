@@ -29,11 +29,17 @@ import { METODOS_PAGO, textoPagoHabitual } from "@/lib/pagoHabitual";
 import { FORMAS_PAGO_SAT } from "@/lib/formasPagoSat";
 import { AVISOS_POR_ROL, AVISOS_PROPIOS, avisoEsParaRol } from "@/lib/avisosPorRol";
 import { espaciosDeClientes } from "@/lib/coworking";
+import { cambiarCentroActivo } from "@/lib/cambiarCentro";
+import { urlDeAviso } from "@/lib/urlDeAviso";
 import Link from "next/link";
 
 // Cuentas de superadmin/gerente a las que el encabezado saluda con "Bienvenida"
 // (no guardamos el género en el perfil; las demás dicen "Bienvenido").
 const CORREOS_BIENVENIDA = ["mflores@nodusbc.mx"];
+
+// Cuentas admin de un solo centro que son de una persona (no del equipo): se les saluda por su
+// nombre en vez de "Bienvenida, Equipo …".
+const CUENTAS_ADMIN_PERSONALES = ["administracion_stadium@nodusbc.mx"];
 
 type Cliente = {
   id: string;
@@ -86,7 +92,7 @@ type Voucher = {
   expira_en: string | null;
 };
 
-type Notificacion = { id: string; tipo: string; categoria: string | null; mensaje: string; leida: boolean; created_at: string };
+type Notificacion = { id: string; tipo: string; centro: string | null; categoria: string | null; mensaje: string; leida: boolean; created_at: string };
 
 const ESTATUS_CONTRATO_LABEL: Record<string, { label: string; bg: string; color: string }> = {
   pre_aprobado: { label: "⏳ Pre-aprobado", bg: "#FAEEDA", color: "#854F0B" },
@@ -168,6 +174,9 @@ export default function AdminPanel({
   // ambas flechas siempre deslizan hacia su lado.
   const [posResumen, setPosResumen] = useState(1);
   const [animandoResumen, setAnimandoResumen] = useState(false);
+  // Centros que lleva esta admin (más de uno solo si está en centros_permitidos).
+  // null mientras carga: así el saludo no enseña "Equipo ..." y luego cambia al nombre.
+  const [centrosAdmin, setCentrosAdmin] = useState<string[] | null>(null);
   const moviendoResumen = useRef(false);
 
   function moverResumen(dir: -1 | 1) {
@@ -471,7 +480,13 @@ export default function AdminPanel({
       .limit(20);
     // Mantenimiento (León) ve los avisos de sus 3 centros, no solo el de su perfil.
     if (rol === "mantenimiento") query = query.in("centro", CENTROS_POR_ROL.mantenimiento);
-    else if (!esGlobal && centro) query = query.eq("centro", centro);
+    else if (!esGlobal && centro) {
+      // Admin que lleva varios centros: la campana le muestra los de todos.
+      const { data: varios } = rol === "admin" ? await supabase.from("centros_permitidos").select("centro") : { data: null };
+      const suyos = Array.from(new Set([centro, ...(varios || []).map((v) => v.centro as string)]));
+      setCentrosAdmin(suyos);
+      query = suyos.length > 1 ? query.in("centro", suyos) : query.eq("centro", centro);
+    }
     const {
       data: { user },
     } = await supabase.auth.getUser();
@@ -505,8 +520,21 @@ export default function AdminPanel({
     await fetch("/api/notificaciones", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, accion: "descartar" }) });
   }
 
-  function abrirNotificacion(n: Notificacion) {
+  function esDeOtroCentro(n: Notificacion) {
+    return !!n.centro && n.centro !== centro && !!centrosAdmin?.includes(n.centro);
+  }
+
+  // El aviso puede ser del otro centro que lleva: se cambia a ese antes de abrirlo.
+  async function abrirNotificacion(n: Notificacion) {
     if (!n.leida) marcarNotifLeida(n.id);
+    if (esDeOtroCentro(n) && n.centro) {
+      if (!(await cambiarCentroActivo(n.centro))) {
+        alert("No se pudo cambiar de centro para abrir el aviso.");
+        return;
+      }
+      window.location.href = urlDeAviso(n, true);
+      return;
+    }
     setMenuNotifAbierto(false);
     if (n.tipo === "nueva_reservacion") {
       router.push("/sala-juntas");
@@ -1039,8 +1067,14 @@ export default function AdminPanel({
                   nombre.trim() ? `, ${nombre.trim().split(/\s+/)[0]}` : ""
                 }`
               : rol === "admin"
-              ? // La cuenta admin de cada centro es del equipo, no de una persona.
-                centro
+              ? // La cuenta admin de cada centro es del equipo, no de una persona; la que lleva
+                // varios centros (centros_permitidos) sí es de una persona y se le saluda por su nombre.
+                centrosAdmin === null
+                ? "Bienvenida"
+                : (centrosAdmin.length > 1 || CUENTAS_ADMIN_PERSONALES.includes((correo || "").toLowerCase())) &&
+                  nombre.trim()
+                ? `Bienvenida, ${nombre.trim().split(/\s+/)[0]}`
+                : centro
                 ? `Bienvenida, Equipo ${centro}`
                 : "Bienvenida"
               : "Panel Admin"}
@@ -1093,6 +1127,9 @@ export default function AdminPanel({
                         >
                           ✕
                         </button>
+                        {(centrosAdmin?.length ?? 0) > 1 && n.centro && (
+                          <p className="notif-item-fecha" style={{ fontWeight: 700 }}>🏢 {n.centro}</p>
+                        )}
                         <p className="notif-item-msg">{n.mensaje}</p>
                         <p className="notif-item-fecha">
                           {new Date(n.created_at).toLocaleString("es-MX")}
