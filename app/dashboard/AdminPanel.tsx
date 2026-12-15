@@ -37,6 +37,10 @@ import Link from "next/link";
 // (no guardamos el género en el perfil; las demás dicen "Bienvenido").
 const CORREOS_BIENVENIDA = ["mflores@nodusbc.mx"];
 
+// Cuentas admin de un solo centro que son de una persona (no del equipo): se les saluda por su
+// nombre en vez de "Bienvenida, Equipo …".
+const CUENTAS_ADMIN_PERSONALES = ["administracion_stadium@nodusbc.mx"];
+
 type Cliente = {
   id: string;
   numero_usuario?: string | null;
@@ -1067,7 +1071,8 @@ export default function AdminPanel({
                 // varios centros (centros_permitidos) sí es de una persona y se le saluda por su nombre.
                 centrosAdmin === null
                 ? "Bienvenida"
-                : centrosAdmin.length > 1 && nombre.trim()
+                : (centrosAdmin.length > 1 || CUENTAS_ADMIN_PERSONALES.includes((correo || "").toLowerCase())) &&
+                  nombre.trim()
                 ? `Bienvenida, ${nombre.trim().split(/\s+/)[0]}`
                 : centro
                 ? `Bienvenida, Equipo ${centro}`

@@ -105,6 +105,14 @@ function LoginInner() {
         .select("rol")
         .eq("id", user.id)
         .single();
+      // Admin que lleva varios centros: entra en el centro de su cuenta (si tiene uno marcado).
+      if (profile?.rol === "admin") {
+        await fetch("/api/mi-centro", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ inicial: true }),
+        }).catch(() => null);
+      }
       if (!profile?.rol) {
         // Cuenta autenticada pero sin fila en profiles (ej. un alta que
         // falló a medias) — no hay a dónde mandarla. Antes esto caía por

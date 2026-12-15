@@ -13,8 +13,24 @@ export async function POST(req: NextRequest) {
   if (!user) return NextResponse.json({ error: "No autenticado" }, { status: 401 });
 
   const b = await req.json().catch(() => ({}));
-  const centro = typeof b?.centro === "string" ? b.centro : "";
   const admin = createAdminClient();
+
+  // Al iniciar sesión: la cuenta vuelve a su centro inicial (centros_permitidos.inicial), sin
+  // importar en cuál se quedó la vez anterior. Quien no tiene uno marcado se queda como está.
+  if (b?.inicial === true) {
+    const { data: inicial } = await admin
+      .from("centros_permitidos")
+      .select("centro")
+      .eq("user_id", user.id)
+      .eq("inicial", true)
+      .maybeSingle();
+    if (!inicial?.centro) return NextResponse.json({ ok: true, centro: null });
+    const { error } = await admin.from("profiles").update({ centro: inicial.centro }).eq("id", user.id).eq("rol", "admin");
+    if (error) return NextResponse.json({ error: "No se pudo poner el centro inicial" }, { status: 500 });
+    return NextResponse.json({ ok: true, centro: inicial.centro });
+  }
+
+  const centro = typeof b?.centro === "string" ? b.centro : "";
   const [{ data: yo }, permitidos] = await Promise.all([
     admin.from("profiles").select("rol, activo").eq("id", user.id).single(),
     centrosPermitidosDe(admin, user.id),
