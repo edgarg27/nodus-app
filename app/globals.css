@@ -11254,12 +11254,12 @@ body.navidad .panel-avatar::after {
   width: 46px;
   height: 33px;
   top: -24px;
-  left: -4px;
+  left: 7px;
 }
 
 body.navidad .cli-avatar::after {
   width: 53px;
   height: 38px;
   top: -28px;
-  left: -4px;
+  left: 8px;
 }
