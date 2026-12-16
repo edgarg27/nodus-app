@@ -11214,3 +11214,54 @@ a.stat-card {
 .selector-centro-btn:disabled { opacity: 0.6; cursor: wait; }
 .selector-centro-error { color: #ffc9c9; }
 @media print { .selector-centro { display: none; } }
+
+/* =======================================================================
+   Tema navideño (del 15 de diciembre al 6 de enero).
+   El componente app/components/Navidad.tsx agrega la clase `navidad` a
+   <body> y monta el canvas de nieve `.snow-canvas`. El gorrito de Santa
+   se dibuja por CSS solo sobre los avatares de perfil del header.
+   ======================================================================= */
+.snow-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 9998;
+}
+
+/* Gorrito de Santa sobre los avatares de cuenta (admin/dirección y cliente) */
+body.navidad .panel-avatar,
+body.navidad .cli-avatar {
+  position: relative;
+  overflow: visible;
+}
+
+body.navidad .panel-avatar::after,
+body.navidad .cli-avatar::after {
+  content: "";
+  position: absolute;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 52'><path d='M8 40 C 10 16, 34 4, 55 15 C 46 23, 29 31, 15 41 Z' fill='%23d62828'/><path d='M8 40 C 10 16, 34 4, 55 15 C 48 20, 32 25, 15 41 Z' fill='%23b51f1f' opacity='0.35'/><rect x='4' y='37' width='44' height='13' rx='6.5' fill='%23ffffff'/><circle cx='56' cy='14' r='8' fill='%23ffffff'/></svg>");
+  filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.28));
+  pointer-events: none;
+  z-index: 3;
+}
+
+body.navidad .panel-avatar::after {
+  width: 27px;
+  height: 22px;
+  top: -14px;
+  left: -8px;
+  transform: rotate(-14deg);
+}
+
+body.navidad .cli-avatar::after {
+  width: 31px;
+  height: 25px;
+  top: -16px;
+  left: -9px;
+  transform: rotate(-14deg);
+}
