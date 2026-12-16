@@ -98,11 +98,18 @@ body {
   animation: login-subir 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
+.login-logo-wrap {
+  display: inline-block;
+  position: relative;
+  margin-bottom: 2px;
+  /* El logo (y el gorro navideño ::after) entran como una sola unidad. */
+  animation: login-logo 0.8s cubic-bezier(0.3, 1.4, 0.5, 1) 0.15s both;
+}
+
 .login-logo {
+  display: block;
   width: 56px;
   height: 56px;
-  margin-bottom: 2px;
-  animation: login-logo 0.8s cubic-bezier(0.3, 1.4, 0.5, 1) 0.15s both;
 }
 
 .login-animado .login-card h1,
@@ -155,7 +162,7 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .login-fondo span,
   .login-animado .login-card,
-  .login-logo,
+  .login-logo-wrap,
   .login-animado .login-card h1,
   .login-animado .login-card p.subtitle {
     animation: none;
@@ -11262,4 +11269,21 @@ body.navidad .cli-avatar::after {
   height: 38px;
   top: -28px;
   left: 8px;
+}
+
+/* Gorro sobre el logo del login (el wrapper lo anima junto con el logo) */
+body.navidad .login-logo-wrap::after {
+  content: "";
+  position: absolute;
+  background-repeat: no-repeat;
+  background-position: center bottom;
+  background-size: contain;
+  background-image: url("/icons/gorro-navidad.png");
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.2));
+  pointer-events: none;
+  z-index: 3;
+  width: 46px;
+  height: 33px;
+  top: -16px;
+  left: 24px;
 }
