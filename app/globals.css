@@ -2173,13 +2173,10 @@ a.stat-card {
   gap: 12px;
 }
 
-.form-card input[type="text"],
-.form-card input[type="email"],
-.form-card input[type="tel"],
-.form-card input[type="date"],
-.form-card input[type="time"],
+/* Todos los campos del formulario comparten el mismo estilo suave (incluye
+   inputs sin type explícito y los numéricos, que antes quedaban cuadrados). */
+.form-card input:not([type="checkbox"]):not([type="radio"]),
 .form-card textarea,
-.form-card input[type="file"],
 .form-card select {
   border: 1px solid #eee;
   border-radius: 10px;
@@ -2190,6 +2187,17 @@ a.stat-card {
   font-family: inherit;
   width: 100%;
   box-sizing: border-box;
+}
+
+/* Sin flechitas de incremento en los numéricos (para que luzcan como texto). */
+.form-card input[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+.form-card input[type="number"]::-webkit-outer-spin-button,
+.form-card input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
 }
 
 .form-card textarea {
