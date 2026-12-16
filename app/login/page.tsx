@@ -19,7 +19,13 @@ function FondoLogin() {
 }
 
 function LogoLogin() {
-  return <img src="/icons/logo-nodus.png" alt="Nodus" className="login-logo" width={56} height={56} />;
+  // El wrapper permite colgar el gorro navideño (::after) sobre el logo y que
+  // ambos entren con la misma animación. Ver .login-logo-wrap en globals.css.
+  return (
+    <span className="login-logo-wrap">
+      <img src="/icons/logo-nodus.png" alt="Nodus" className="login-logo" width={56} height={56} />
+    </span>
+  );
 }
 
 function LoginInner() {
