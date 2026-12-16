@@ -2214,7 +2214,7 @@ export default function AdminPanel({
 
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
               <p className="modal-seccion" style={{ margin: 0 }}>
-                📋 Datos del cliente
+                Datos del cliente
               </p>
               {!editandoDatos && (
                 <button
@@ -2222,7 +2222,7 @@ export default function AdminPanel({
                   style={{ color: "#0d1b3e", fontWeight: 600 }}
                   onClick={() => setEditandoDatos(true)}
                 >
-                  ✎ Editar
+                  Editar
                 </button>
               )}
             </div>
@@ -2417,7 +2417,7 @@ export default function AdminPanel({
 
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 14 }}>
               <p className="modal-seccion" style={{ margin: 0 }}>
-                🧾 Datos fiscales
+                Datos fiscales
               </p>
               {puedeEditarFiscal && !editandoFiscal && (
                 <button
@@ -2425,7 +2425,7 @@ export default function AdminPanel({
                   style={{ color: "#0d1b3e", fontWeight: 600 }}
                   onClick={() => abrirEdicionFiscal(clienteSeleccionado)}
                 >
-                  ✎ Editar
+                  Editar
                 </button>
               )}
             </div>
@@ -2543,7 +2543,7 @@ export default function AdminPanel({
 
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 14 }}>
               <p className="modal-seccion" style={{ margin: 0 }}>
-                💳 Pago habitual
+                Pago habitual
               </p>
               {puedeEditarFiscal && !editandoPago && (
                 <button
@@ -2555,7 +2555,7 @@ export default function AdminPanel({
                     setEditandoPago(true);
                   }}
                 >
-                  ✎ Editar
+                  Editar
                 </button>
               )}
             </div>
@@ -2599,7 +2599,7 @@ export default function AdminPanel({
               </div>
             )}
 
-            <p className="modal-seccion">📄 Contratos</p>
+            <p className="modal-seccion">Contratos</p>
             {loadingDetalle ? (
               <div className="nodus-inline-loading">
             <div className="nodus-spinner nodus-spinner-sm">
@@ -2620,9 +2620,9 @@ export default function AdminPanel({
                     <div>
                       {(ct.espacio || ct.paquete) && (
                         <p className="factura-folio" style={{ marginBottom: 2 }}>
-                          {ct.espacio ? `🏢 ${ct.espacio}` : ""}
+                          {ct.espacio ? `${ct.espacio}` : ""}
                           {ct.espacio && ct.paquete ? " · " : ""}
-                          {ct.paquete ? `📦 ${ct.paquete}` : ""}
+                          {ct.paquete ? `${ct.paquete}` : ""}
                         </p>
                       )}
                       <p className="factura-folio">
@@ -2636,7 +2636,7 @@ export default function AdminPanel({
                           onClick={() => abrirArchivoContrato(ct.id, ct.archivo_url!)}
                           disabled={abriendoArchivoId === ct.id}
                         >
-                          {abriendoArchivoId === ct.id ? "Abriendo…" : "📥 Ver PDF"}
+                          {abriendoArchivoId === ct.id ? "Abriendo…" : "Ver PDF"}
                         </button>
                       )}
                       {puedeGestionarClientes && (
@@ -2647,7 +2647,7 @@ export default function AdminPanel({
                             clienteSeleccionado.centro ? `&centro=${encodeURIComponent(clienteSeleccionado.centro)}` : ""
                           }`}
                         >
-                          ✎ Editar contrato
+                          Editar contrato
                         </a>
                       )}
                     </div>
@@ -2661,7 +2661,7 @@ export default function AdminPanel({
               })
             )}
 
-            <p className="modal-seccion">💰 Estado de cuenta</p>
+            <p className="modal-seccion">Estado de cuenta</p>
             {loadingDetalle ? (
               <div className="nodus-inline-loading">
             <div className="nodus-spinner nodus-spinner-sm">
@@ -2713,10 +2713,10 @@ export default function AdminPanel({
                       >
                         <span className="factura-badge-text">
                           {f.estado === "pagada"
-                            ? "✓ Pagada"
+                            ? "Pagada"
                             : f.estado === "vencida"
-                            ? "⚠️ Vencida"
-                            : "⏳ Pendiente"}
+                            ? "Vencida"
+                            : "Pendiente"}
                         </span>
                       </span>
                     </div>
@@ -2811,7 +2811,7 @@ export default function AdminPanel({
                         cursor: "pointer",
                       }}
                     >
-                      {borrandoVoucher === vouchersCliente[0].id ? "Borrando..." : "🗑 Borrar este voucher"}
+                      {borrandoVoucher === vouchersCliente[0].id ? "Borrando..." : "Borrar este voucher"}
                     </button>
                   </div>
                 ) : (
@@ -2874,8 +2874,8 @@ export default function AdminPanel({
                   </span>
                   <span className="btn-enviar-text">
                     {clienteSeleccionado.centro === "Bosques"
-                      ? "🎫 Generar voucher (real, vía UniFi)"
-                      : "🎫 Generar voucher (prueba)"}
+                      ? "Generar voucher (real, vía UniFi)"
+                      : "Generar voucher (prueba)"}
                   </span>
                 </button>
                 {errorVoucher && (
@@ -2911,7 +2911,7 @@ export default function AdminPanel({
                             className="tel-borrar-btn"
                             style={{ fontSize: 11 }}
                           >
-                            {borrandoVoucher === v.id ? "..." : "🗑 Borrar"}
+                            {borrandoVoucher === v.id ? "..." : "Borrar"}
                           </button>
                         </div>
                       </div>
@@ -2933,7 +2933,7 @@ export default function AdminPanel({
                     </p>
                     <button className="btn-enviar" onClick={enviarCorreoRestablecer} disabled={enviandoReset}>
                       <span className="btn-enviar-text">
-                        {enviandoReset ? "Enviando..." : "🔑 Enviar correo para restablecer contraseña"}
+                        {enviandoReset ? "Enviando..." : "Enviar correo para restablecer contraseña"}
                       </span>
                     </button>
                     <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
@@ -3010,7 +3010,7 @@ export default function AdminPanel({
                     </svg>
                     <span>¡Listo!</span>
                   </span>
-                  <span className="btn-enviar-text">📧 Reenviar invitación</span>
+                  <span className="btn-enviar-text">Reenviar invitación</span>
                 </button>
                 {errorInvitacion && (
                   <p style={{ color: "#A32D2D", fontSize: 12, margin: 0 }}>{errorInvitacion}</p>
