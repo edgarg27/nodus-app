@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { usePathname } from "next/navigation";
 
 /**
  * Tema navideño: nieve cayendo al abrir/recargar y gorrito de Santa en los
@@ -9,6 +10,8 @@ import { useEffect } from "react";
  * Solo se muestra en temporada: del 15 de diciembre al 6 de enero (Reyes).
  * - Se pausa cuando la pestaña está oculta (ahorra batería en la app móvil).
  * - Respeta "reducir movimiento": muestra menos copos y más lentos.
+ * - En el login NO se monta la nieve (el canvas fijo sobre el fondo con blur
+ *   traba esa pantalla en iOS); el gorro del logo sí se mantiene.
  */
 function enTemporada(d: Date): boolean {
   const mes = d.getMonth(); // 0 = enero, 11 = diciembre
@@ -19,10 +22,20 @@ function enTemporada(d: Date): boolean {
 }
 
 export default function Navidad() {
+  const pathname = usePathname();
   useEffect(() => {
     if (!enTemporada(new Date())) return;
 
+    // El gorro navideño (incluido el del logo del login) se mantiene en todas
+    // las pantallas vía la clase `navidad`.
     document.body.classList.add("navidad");
+
+    // En el login no montamos la nieve: ahí es donde se traba en iOS.
+    if (pathname === "/login") {
+      return () => {
+        document.body.classList.remove("navidad");
+      };
+    }
 
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     // En móvil bajamos resolución y densidad para que la nieve no se sienta lenta.
@@ -153,7 +166,7 @@ export default function Navidad() {
       canvas.remove();
       document.body.classList.remove("navidad");
     };
-  }, []);
+  }, [pathname]);
 
   return null;
 }
