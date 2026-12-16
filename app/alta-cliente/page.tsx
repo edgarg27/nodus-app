@@ -41,6 +41,7 @@ type ProspectoBusqueda = {
 // no hay cuenta.
 type ContratoPendiente = {
   id: string;
+  dia_pago?: number | null;
   fecha_inicio: string;
   fecha_vencimiento: string;
   renta_mensual: number;
@@ -61,6 +62,17 @@ type ContratoPendiente = {
   razonSocial: string | null;
   empresaHistorica: string | null;
   tipoEspacio: string | null;
+};
+
+// Cliente que ya tiene cuenta en el centro: se le liga otro contrato (ej. tiene su oficina privada y ahora renta
+// Working Desk) sin crear otra cuenta con el mismo correo.
+type ClienteExistente = {
+  id: string;
+  nombre: string | null;
+  email: string | null;
+  empresa: string | null;
+  numero_usuario: string | null;
+  dia_pago: number | null;
 };
 
 function round2(n: number) {
@@ -202,7 +214,7 @@ function AltaClienteInner() {
     const { data: conts } = await supabase
       .from("contratos")
       .select(
-        "id, fecha_inicio, fecha_vencimiento, renta_mensual, forma_pago, horas_sala_juntas, deposito_garantia, estatus, cotizacion_id, oficina_id, rfc, nombre_fiscal, regimen_fiscal, cp_fiscal, uso_cfdi, cliente_empresa_historico"
+        "id, dia_pago, fecha_inicio, fecha_vencimiento, renta_mensual, forma_pago, horas_sala_juntas, deposito_garantia, estatus, cotizacion_id, oficina_id, rfc, nombre_fiscal, regimen_fiscal, cp_fiscal, uso_cfdi, cliente_empresa_historico"
       )
       .is("user_id", null)
       .eq("centro", c)
@@ -348,6 +360,109 @@ function AltaClienteInner() {
     }
   }
 
+  // Liga un contrato sin cliente a una cuenta (nueva o que ya existía). Si ya estaba "vigente" (se aprobó sin
+  // cliente, sus cobros nunca se generaron) los genera ahora, y marca ocupada su oficina.
+  async function ligarContrato(contratoId: string, clienteId: string, diaPago: number): Promise<{ ligado: boolean; aviso: string }> {
+    const contrato = contratosPendientes.find((c) => c.id === contratoId);
+    const { data: ligados, error: updateError } = await supabase
+      .from("contratos")
+      .update({ user_id: clienteId, dia_pago: diaPago || null, ultimo_mes_gratis: tienePromocion })
+      .eq("id", contratoId)
+      // Que nadie más lo haya ligado mientras tanto.
+      .is("user_id", null)
+      .select("id");
+    if (updateError || !ligados?.length) {
+      return { ligado: false, aviso: "no se pudo ligar el contrato. Puedes ligarlo desde Contratos." };
+    }
+    if (contrato?.estatus === "vigente") {
+      await generarCobrosPendientes(contratoId, clienteId, Number(contrato.renta_mensual) || 0, Number(contrato.deposito_garantia) || 0);
+    }
+    // Si el contrato es de una oficina privada (tiene oficina_id), esa
+    // oficina se queda "disponible" en la tabla hasta este momento,
+    // porque Cotizar solo la marca "ocupada" cuando ya hay un cliente
+    // real (ver CotizarForm.tsx) — aquí, al fin, ya lo hay.
+    if (contrato?.oficina_id) {
+      const { error: oficinaError } = await supabase
+        .from("oficinas")
+        .update({ cliente_id: clienteId, estado: "ocupada" })
+        .eq("id", contrato.oficina_id)
+        // Un lugar compartido (Coworking C3–C11) nunca se marca ocupado.
+        .eq("compartida", false);
+      if (oficinaError) return { ligado: true, aviso: "el contrato quedó ligado y no se pudo marcar la oficina como ocupada." };
+    }
+    return { ligado: true, aviso: "" };
+  }
+
+  // ---------- Cliente que ya tiene cuenta ----------
+  const [tipoAlta, setTipoAlta] = useState<"nuevo" | "existente">("nuevo");
+  const [clientesExistentes, setClientesExistentes] = useState<ClienteExistente[]>([]);
+  const [busquedaCliente, setBusquedaCliente] = useState("");
+  const [clienteExistenteId, setClienteExistenteId] = useState("");
+  const [mostrarListaClientes, setMostrarListaClientes] = useState(false);
+  const [ligandoExistente, setLigandoExistente] = useState(false);
+  // Resultado para el aviso final: a quién se le ligó y si hubo algo que revisar.
+  const [ligadoAExistente, setLigadoAExistente] = useState<{ nombre: string; numero: string | null; aviso: string } | null>(null);
+
+  useEffect(() => {
+    if (!centro || tipoAlta !== "existente") return;
+    supabase
+      .from("profiles")
+      .select("id, nombre, email, empresa, numero_usuario, dia_pago")
+      .eq("rol", "cliente")
+      .eq("centro", centro)
+      .eq("activo", true)
+      .order("nombre")
+      .then(({ data }) => setClientesExistentes((data as ClienteExistente[]) || []));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [centro, tipoAlta]);
+
+  const clientesFiltrados = useMemo(() => {
+    const q = busquedaCliente.trim().toLowerCase();
+    if (!q) return clientesExistentes;
+    return clientesExistentes.filter((c) =>
+      [c.nombre, c.email, c.empresa, c.numero_usuario].some((v) => (v || "").toLowerCase().includes(q))
+    );
+  }, [busquedaCliente, clientesExistentes]);
+
+  const clienteExistente = clientesExistentes.find((c) => c.id === clienteExistenteId) || null;
+  const contratoSeleccionado = contratosPendientes.find((c) => c.id === contratoSeleccionadoId) || null;
+
+  function limpiarClienteExistente() {
+    setClienteExistenteId("");
+    setBusquedaCliente("");
+    setMostrarListaClientes(false);
+  }
+
+  async function ligarAClienteExistente(e: React.FormEvent) {
+    e.preventDefault();
+    setErrorCliente("");
+    setErrorContrato("");
+    if (!clienteExistente) {
+      setErrorCliente("Elige al cliente que ya tiene cuenta.");
+      return;
+    }
+    if (!contratoSeleccionado) {
+      setErrorContrato("Elige el contrato nuevo que se le va a ligar.");
+      return;
+    }
+    // Contrato mes a mes: paga del 1 al 10. Si no, el día que trae el contrato o, si no trae, el del cliente.
+    const diaPago =
+      contratoSeleccionado.forma_pago === "mensual" ? 1 : Number(contratoSeleccionado.dia_pago || clienteExistente.dia_pago || 0);
+    setLigandoExistente(true);
+    const r = await ligarContrato(contratoSeleccionado.id, clienteExistente.id, diaPago);
+    setLigandoExistente(false);
+    if (!r.ligado) {
+      setErrorContrato("No se pudo ligar el contrato. Revisa que siga pendiente en Contratos e intenta de nuevo.");
+      return;
+    }
+    setLigadoAExistente({ nombre: clienteExistente.nombre || "el cliente", numero: clienteExistente.numero_usuario, aviso: r.aviso });
+    setTienePromocion(false);
+    setPromocionDetalle("");
+    limpiarContrato();
+    limpiarClienteExistente();
+    if (centro) cargarContratosPendientes(centro);
+  }
+
   async function init() {
     setLoading(true);
     const {
@@ -480,43 +595,12 @@ function AltaClienteInner() {
       // ya estaba "vigente" (se aprobó sin cliente, sus cobros nunca se
       // generaron), se generan justo ahora.
       if (modoContrato === "ligar" && contratoSeleccionadoId && nuevoClienteId) {
-        const contrato = contratosPendientes.find((c) => c.id === contratoSeleccionadoId);
         // Mismo día de pago que se acaba de mandar a /api/crear-cliente
         // (queda en profiles.dia_pago) — se refleja aquí también en el
         // contrato para que no queden desincronizados.
-        const { error: updateError } = await supabase
-          .from("contratos")
-          .update({ user_id: nuevoClienteId, dia_pago: Number(diaPagoEfectivo), ultimo_mes_gratis: tienePromocion })
-          .eq("id", contratoSeleccionadoId);
-
-        if (updateError) {
-          aviso = "El cliente se registró, pero no se pudo ligar el contrato. Puedes ligarlo desde Contratos.";
-        } else {
-          ligadoOk = true;
-          if (contrato?.estatus === "vigente") {
-            await generarCobrosPendientes(
-              contratoSeleccionadoId,
-              nuevoClienteId,
-              Number(contrato.renta_mensual) || 0,
-              Number(contrato.deposito_garantia) || 0
-            );
-          }
-          // Si el contrato es de una oficina privada (tiene oficina_id), esa
-          // oficina se queda "disponible" en la tabla hasta este momento,
-          // porque Cotizar solo la marca "ocupada" cuando ya hay un cliente
-          // real (ver CotizarForm.tsx) — aquí, al fin, ya lo hay.
-          if (contrato?.oficina_id) {
-            const { error: oficinaError } = await supabase
-              .from("oficinas")
-              .update({ cliente_id: nuevoClienteId, estado: "ocupada" })
-              .eq("id", contrato.oficina_id)
-              // Un lugar compartido (Coworking C3–C11) nunca se marca ocupado.
-              .eq("compartida", false);
-            if (oficinaError) {
-              aviso = "El cliente se registró y el contrato quedó ligado, pero no se pudo marcar la oficina como ocupada.";
-            }
-          }
-        }
+        const r = await ligarContrato(contratoSeleccionadoId, nuevoClienteId, Number(diaPagoEfectivo));
+        ligadoOk = r.ligado;
+        if (r.aviso) aviso = "El cliente se registró, pero " + r.aviso;
       }
 
       // Contrato de ZORA, pagos y facturas anexados (la cuenta ya existe: si algo falla aquí, se avisa y se puede
@@ -571,6 +655,108 @@ function AltaClienteInner() {
     setGuardandoCliente(false);
   }
 
+  // Buscador del contrato sin cliente (se usa en las dos opciones: cliente nuevo o que ya tiene cuenta).
+  const selectorContrato = (
+    <>
+            <div style={{ position: "relative" }}>
+              <input
+                placeholder="Buscar contrato por nombre, teléfono o correo..."
+                value={busquedaContrato}
+                onChange={(e) => {
+                  setBusquedaContrato(e.target.value);
+                  if (contratoSeleccionadoId) setContratoSeleccionadoId("");
+                  setMostrarListaContratos(true);
+                }}
+                onFocus={() => setMostrarListaContratos(true)}
+                onBlur={() => setTimeout(() => setMostrarListaContratos(false), 150)}
+                style={{ border: "1px solid #eee", borderRadius: 10, padding: "10px 12px", width: "100%" }}
+              />
+              {contratoSeleccionadoId && (
+                <button
+                  type="button"
+                  className="tel-borrar-btn"
+                  style={{ position: "absolute", right: 8, top: 8, color: "#888" }}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={limpiarContrato}
+                  aria-label="Quitar contrato seleccionado"
+                >
+                  ✕
+                </button>
+              )}
+              {mostrarListaContratos && (
+                <div
+                  style={{
+                    position: "absolute",
+                    zIndex: 10,
+                    top: "100%",
+                    left: 0,
+                    right: 0,
+                    marginTop: 4,
+                    background: "#fff",
+                    border: "1px solid #eee",
+                    borderRadius: 10,
+                    maxHeight: 260,
+                    overflowY: "auto",
+                    boxShadow: "0 4px 12px rgba(0,0,0,0.08)",
+                  }}
+                >
+                  {contratosFiltrados.length === 0 ? (
+                    <p style={{ fontSize: 12, color: "#aaa", margin: 0, padding: "10px 12px" }}>
+                      Sin contratos pendientes de ligar en {centro}.
+                    </p>
+                  ) : (
+                    contratosFiltrados.map((c) => (
+                      <button
+                        type="button"
+                        key={c.id}
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => seleccionarContrato(c)}
+                        style={{
+                          display: "block",
+                          width: "100%",
+                          textAlign: "left",
+                          padding: "10px 12px",
+                          fontSize: 13,
+                          background: c.id === contratoSeleccionadoId ? "#F0F4FA" : "none",
+                          border: "none",
+                          borderBottom: "1px solid #f2f2f2",
+                          cursor: "pointer",
+                        }}
+                      >
+                        <span style={{ fontWeight: 600, color: "#1a1a1a" }}>
+                          {c.nombreContesta || "Sin nombre"} {c.tipoEspacio ? `· ${c.tipoEspacio}` : ""}
+                        </span>
+                        <span style={{ display: "block", fontSize: 11, color: "#888" }}>
+                          {c.telefono || ""} {c.correo ? `· ${c.correo}` : ""} · $
+                          {Number(c.renta_mensual).toLocaleString("es-MX")}/mes ·{" "}
+                          {c.estatus === "vigente" ? "✓ Aprobado" : "⏳ Pre-aprobado"}
+                        </span>
+                      </button>
+                    ))
+                  )}
+                </div>
+              )}
+            </div>
+
+            {contratoSeleccionadoId &&
+              (() => {
+                const c = contratosPendientes.find((ct) => ct.id === contratoSeleccionadoId);
+                if (!c) return null;
+                return (
+                  <div className="empty-card" style={{ textAlign: "left", marginTop: 8 }}>
+                    <p style={{ margin: 0, fontSize: 13 }}>
+                      {c.fecha_inicio} → {c.fecha_vencimiento} · ${Number(c.renta_mensual).toLocaleString("es-MX")}/mes
+                    </p>
+                    <p style={{ margin: "2px 0 0", fontSize: 12, color: "#888" }}>
+                      Depósito: ${Number(c.deposito_garantia || 0).toLocaleString("es-MX")} · Horas sala de juntas:{" "}
+                      {c.horas_sala_juntas || 0} · Estatus: {c.estatus === "vigente" ? "✓ Aprobado" : "⏳ Pre-aprobado"}
+                    </p>
+                  </div>
+                );
+              })()}
+    </>
+  );
+
   return (
     <div className="panel">
       <div className="rep-header">
@@ -606,6 +792,162 @@ function AltaClienteInner() {
             <p style={{ color: "#888", fontSize: 13, margin: 0 }}>Cargando...</p>
           </div>
         ) : (
+          <>
+          <div className="form-card" style={{ marginBottom: 12 }}>
+            <p className="panel-section-label" style={{ marginTop: 4 }}>
+              ¿Quién es?
+            </p>
+            <div className="alta-opciones">
+              <label className={tipoAlta === "nuevo" ? "activa" : ""}>
+                <input type="radio" name="tipoAlta" checked={tipoAlta === "nuevo"} onChange={() => setTipoAlta("nuevo")} />
+                <span>
+                  <b>Cliente nuevo</b>
+                  <small>Se le crea su cuenta y se liga su contrato.</small>
+                </span>
+              </label>
+              <label className={tipoAlta === "existente" ? "activa" : ""}>
+                <input
+                  type="radio"
+                  name="tipoAlta"
+                  checked={tipoAlta === "existente"}
+                  onChange={() => {
+                    setTipoAlta("existente");
+                    setModoContrato("ligar");
+                    setErrorCliente("");
+                  }}
+                />
+                <span>
+                  <b>Ya tiene cuenta</b>
+                  <small>Ya es cliente y contrata otro servicio (ej. tiene oficina y ahora renta Working Desk). Se le liga el contrato nuevo a su misma cuenta, sin repetir el correo.</small>
+                </span>
+              </label>
+            </div>
+          </div>
+
+          {tipoAlta === "existente" ? (
+            <form className="form-card" onSubmit={ligarAClienteExistente}>
+              <p className="panel-section-label" style={{ marginTop: 14 }}>
+                Cliente
+              </p>
+              <div style={{ position: "relative" }}>
+                <input
+                  placeholder="Buscar cliente por nombre, empresa, correo o número N-..."
+                  value={busquedaCliente}
+                  onChange={(e) => {
+                    setBusquedaCliente(e.target.value);
+                    if (clienteExistenteId) setClienteExistenteId("");
+                    setMostrarListaClientes(true);
+                  }}
+                  onFocus={() => setMostrarListaClientes(true)}
+                  onBlur={() => setTimeout(() => setMostrarListaClientes(false), 150)}
+                  style={{ border: "1px solid #eee", borderRadius: 10, padding: "10px 12px", width: "100%" }}
+                />
+                {clienteExistenteId && (
+                  <button
+                    type="button"
+                    className="tel-borrar-btn"
+                    style={{ position: "absolute", right: 8, top: 8, color: "#888" }}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={limpiarClienteExistente}
+                    aria-label="Quitar cliente seleccionado"
+                  >
+                    ✕
+                  </button>
+                )}
+                {mostrarListaClientes && (
+                  <div
+                    style={{
+                      position: "absolute",
+                      zIndex: 10,
+                      top: "100%",
+                      left: 0,
+                      right: 0,
+                      marginTop: 4,
+                      background: "#fff",
+                      border: "1px solid #eee",
+                      borderRadius: 10,
+                      maxHeight: 260,
+                      overflowY: "auto",
+                      boxShadow: "0 4px 12px rgba(0,0,0,0.08)",
+                    }}
+                  >
+                    {clientesFiltrados.length === 0 ? (
+                      <p style={{ fontSize: 12, color: "#aaa", margin: 0, padding: "10px 12px" }}>Sin clientes en {centro}.</p>
+                    ) : (
+                      clientesFiltrados.map((c) => (
+                        <button
+                          type="button"
+                          key={c.id}
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={() => {
+                            setClienteExistenteId(c.id);
+                            setBusquedaCliente(c.nombre || c.email || "");
+                            setMostrarListaClientes(false);
+                          }}
+                          style={{
+                            display: "block",
+                            width: "100%",
+                            textAlign: "left",
+                            padding: "10px 12px",
+                            fontSize: 13,
+                            background: c.id === clienteExistenteId ? "#F0F4FA" : "none",
+                            border: "none",
+                            borderBottom: "1px solid #f2f2f2",
+                            cursor: "pointer",
+                          }}
+                        >
+                          <span style={{ fontWeight: 600, color: "#1a1a1a" }}>
+                            {c.nombre || "Sin nombre"} {c.empresa ? `· ${c.empresa}` : ""}
+                          </span>
+                          <span style={{ display: "block", fontSize: 11, color: "#888" }}>
+                            {c.numero_usuario || ""} {c.email ? `· ${c.email}` : ""}
+                          </span>
+                        </button>
+                      ))
+                    )}
+                  </div>
+                )}
+              </div>
+
+              <p className="panel-section-label" style={{ marginTop: 14 }}>
+                Contrato nuevo
+              </p>
+              <p style={{ fontSize: 12, color: "#888", margin: "4px 0 8px" }}>
+                El que ya está en Contratos sin cliente (armado en Cotizar o Contratos). Si ya estaba &quot;Aprobado&quot;, sus cobros
+                (renta, depósito +IVA, adicionales) se generan al ligarlo; si está &quot;Pre-aprobado&quot;, se generan cuando se apruebe.
+              </p>
+              {selectorContrato}
+              {contratoSeleccionado && clienteExistente && (
+                <p style={{ fontSize: 12, color: "#888", margin: "6px 0 0" }}>
+                  Día de pago:{" "}
+                  {contratoSeleccionado.forma_pago === "mensual"
+                    ? "del 1 al 10 (contrato mes a mes)"
+                    : contratoSeleccionado.dia_pago || clienteExistente.dia_pago
+                      ? `día ${contratoSeleccionado.dia_pago || clienteExistente.dia_pago}`
+                      : "sin día fijo"}
+                </p>
+              )}
+
+              <div style={{ marginTop: 12 }}>
+                <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 14, color: "#333", cursor: "pointer" }}>
+                  <input
+                    type="checkbox"
+                    checked={tienePromocion}
+                    onChange={(e) => setTienePromocion(e.target.checked)}
+                    style={{ width: "auto" }}
+                  />
+                  ¿Este contrato tiene promoción (último mes de cortesía)?
+                </label>
+              </div>
+
+              {errorContrato && <p style={{ color: "#A32D2D", fontSize: 13, marginTop: 8 }}>{errorContrato}</p>}
+              {errorCliente && <p style={{ color: "#A32D2D", fontSize: 13 }}>{errorCliente}</p>}
+
+              <button className="reservar-btn" type="submit" disabled={ligandoExistente} style={{ marginTop: 14, width: "100%" }}>
+                {ligandoExistente ? "Ligando..." : "Ligar contrato a su cuenta"}
+              </button>
+            </form>
+          ) : (
           <form className="form-card" onSubmit={registrarCliente}>
             <p className="panel-section-label" style={{ marginTop: 14 }}>
               Prospecto (opcional)
@@ -936,102 +1278,7 @@ function AltaClienteInner() {
               Si ese contrato ya estaba "Aprobado/Vigente", sus cobros pendientes (renta, depósito +IVA, adicionales) se
               generan justo al ligarlo aquí.
             </p>
-            <div style={{ position: "relative" }}>
-              <input
-                placeholder="Buscar contrato por nombre, teléfono o correo..."
-                value={busquedaContrato}
-                onChange={(e) => {
-                  setBusquedaContrato(e.target.value);
-                  if (contratoSeleccionadoId) setContratoSeleccionadoId("");
-                  setMostrarListaContratos(true);
-                }}
-                onFocus={() => setMostrarListaContratos(true)}
-                onBlur={() => setTimeout(() => setMostrarListaContratos(false), 150)}
-                style={{ border: "1px solid #eee", borderRadius: 10, padding: "10px 12px", width: "100%" }}
-              />
-              {contratoSeleccionadoId && (
-                <button
-                  type="button"
-                  className="tel-borrar-btn"
-                  style={{ position: "absolute", right: 8, top: 8, color: "#888" }}
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={limpiarContrato}
-                  aria-label="Quitar contrato seleccionado"
-                >
-                  ✕
-                </button>
-              )}
-              {mostrarListaContratos && (
-                <div
-                  style={{
-                    position: "absolute",
-                    zIndex: 10,
-                    top: "100%",
-                    left: 0,
-                    right: 0,
-                    marginTop: 4,
-                    background: "#fff",
-                    border: "1px solid #eee",
-                    borderRadius: 10,
-                    maxHeight: 260,
-                    overflowY: "auto",
-                    boxShadow: "0 4px 12px rgba(0,0,0,0.08)",
-                  }}
-                >
-                  {contratosFiltrados.length === 0 ? (
-                    <p style={{ fontSize: 12, color: "#aaa", margin: 0, padding: "10px 12px" }}>
-                      Sin contratos pendientes de ligar en {centro}.
-                    </p>
-                  ) : (
-                    contratosFiltrados.map((c) => (
-                      <button
-                        type="button"
-                        key={c.id}
-                        onMouseDown={(e) => e.preventDefault()}
-                        onClick={() => seleccionarContrato(c)}
-                        style={{
-                          display: "block",
-                          width: "100%",
-                          textAlign: "left",
-                          padding: "10px 12px",
-                          fontSize: 13,
-                          background: c.id === contratoSeleccionadoId ? "#F0F4FA" : "none",
-                          border: "none",
-                          borderBottom: "1px solid #f2f2f2",
-                          cursor: "pointer",
-                        }}
-                      >
-                        <span style={{ fontWeight: 600, color: "#1a1a1a" }}>
-                          {c.nombreContesta || "Sin nombre"} {c.tipoEspacio ? `· ${c.tipoEspacio}` : ""}
-                        </span>
-                        <span style={{ display: "block", fontSize: 11, color: "#888" }}>
-                          {c.telefono || ""} {c.correo ? `· ${c.correo}` : ""} · $
-                          {Number(c.renta_mensual).toLocaleString("es-MX")}/mes ·{" "}
-                          {c.estatus === "vigente" ? "✓ Aprobado" : "⏳ Pre-aprobado"}
-                        </span>
-                      </button>
-                    ))
-                  )}
-                </div>
-              )}
-            </div>
-
-            {contratoSeleccionadoId &&
-              (() => {
-                const c = contratosPendientes.find((ct) => ct.id === contratoSeleccionadoId);
-                if (!c) return null;
-                return (
-                  <div className="empty-card" style={{ textAlign: "left", marginTop: 8 }}>
-                    <p style={{ margin: 0, fontSize: 13 }}>
-                      {c.fecha_inicio} → {c.fecha_vencimiento} · ${Number(c.renta_mensual).toLocaleString("es-MX")}/mes
-                    </p>
-                    <p style={{ margin: "2px 0 0", fontSize: 12, color: "#888" }}>
-                      Depósito: ${Number(c.deposito_garantia || 0).toLocaleString("es-MX")} · Horas sala de juntas:{" "}
-                      {c.horas_sala_juntas || 0} · Estatus: {c.estatus === "vigente" ? "✓ Aprobado" : "⏳ Pre-aprobado"}
-                    </p>
-                  </div>
-                );
-              })()}
+            {selectorContrato}
               </>
             )}
 
@@ -1094,8 +1341,27 @@ function AltaClienteInner() {
               <span className="btn-enviar-text">Registrar cliente</span>
             </button>
           </form>
+          )}
+          </>
         )}
       </div>
+
+      {ligadoAExistente && (
+        <div className="modal-overlay" onClick={() => setLigadoAExistente(null)}>
+          <div className="celebracion-card" onClick={(e) => e.stopPropagation()}>
+            <p className="celebracion-icon">✅</p>
+            <p className="celebracion-title">Contrato ligado</p>
+            <p className="celebracion-sub">
+              El contrato nuevo ya quedó en la cuenta de <b>{ligadoAExistente.nombre}</b>
+              {ligadoAExistente.numero ? ` (${ligadoAExistente.numero})` : ""}. Entra con el mismo usuario de siempre.
+            </p>
+            {ligadoAExistente.aviso && <p style={{ color: "#a3701f", fontSize: 12, margin: "0 0 8px" }}>⚠️ Ojo: {ligadoAExistente.aviso}</p>}
+            <button className="reservar-btn" onClick={() => setLigadoAExistente(null)}>
+              Entendido
+            </button>
+          </div>
+        </div>
+      )}
 
       {clienteCreado && (
         // Con contraseña generada no se cierra con un clic afuera: solo se muestra esta vez.
