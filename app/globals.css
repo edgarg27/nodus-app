@@ -159,6 +159,15 @@ body {
   }
 }
 
+/* En móvil el blur grande + blend + animación del fondo es muy caro (sobre
+   todo en iOS): bajamos el radio y quitamos la animación de las formas. */
+@media (max-width: 768px), (pointer: coarse) {
+  .login-fondo span {
+    filter: blur(28px);
+    animation: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .login-fondo span,
   .login-animado .login-card,
@@ -11235,6 +11244,10 @@ a.stat-card {
   height: 100%;
   pointer-events: none;
   z-index: 9998;
+  /* Capa GPU propia: evita que el canvas fijo fuerce repintados de la página
+     y libere el camino de scroll rápido en iOS/WKWebView. */
+  transform: translateZ(0);
+  will-change: transform;
 }
 
 /* Gorrito de Santa sobre los avatares de cuenta y de las listas de clientes */
