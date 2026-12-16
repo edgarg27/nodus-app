@@ -76,7 +76,14 @@ export default function Navidad() {
     }
 
     let raf = 0;
-    function dibujar() {
+    let ultimo = 0;
+    // En móvil limitamos a ~30fps: la mitad de trabajo en el hilo principal,
+    // suficiente para que la nieve se vea suave (clave en iOS/WKWebView).
+    const minMs = esMovil ? 33 : 0;
+    function dibujar(t: number) {
+      raf = window.requestAnimationFrame(dibujar);
+      if (minMs && t - ultimo < minMs) return;
+      ultimo = t;
       if (!ctx) return;
       ctx.clearRect(0, 0, ancho, alto);
       // Un solo trazo + un solo fill() para todos los copos (mucho más barato
@@ -96,7 +103,6 @@ export default function Navidad() {
         ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2);
       }
       ctx.fill();
-      raf = window.requestAnimationFrame(dibujar);
     }
 
     function arrancar() {
@@ -114,15 +120,36 @@ export default function Navidad() {
       else arrancar();
     }
 
+    // En móvil, pausar la nieve mientras se hace scroll: animar un canvas fijo
+    // durante el scroll es lo que más traba en iOS. Se reanuda al soltar.
+    let scrollTimer = 0;
+    function pausarPorScroll() {
+      parar();
+      if (scrollTimer) window.clearTimeout(scrollTimer);
+      scrollTimer = window.setTimeout(() => {
+        if (!document.hidden) arrancar();
+      }, 350);
+    }
+
     redimensionar();
     arrancar();
     window.addEventListener("resize", redimensionar);
     document.addEventListener("visibilitychange", onVisibilidad);
+    if (esMovil) {
+      // capture: true para captar también el scroll de contenedores internos.
+      window.addEventListener("scroll", pausarPorScroll, { passive: true, capture: true });
+      window.addEventListener("touchmove", pausarPorScroll, { passive: true });
+    }
 
     return () => {
       parar();
+      if (scrollTimer) window.clearTimeout(scrollTimer);
       window.removeEventListener("resize", redimensionar);
       document.removeEventListener("visibilitychange", onVisibilidad);
+      if (esMovil) {
+        window.removeEventListener("scroll", pausarPorScroll, { capture: true } as EventListenerOptions);
+        window.removeEventListener("touchmove", pausarPorScroll);
+      }
       canvas.remove();
       document.body.classList.remove("navidad");
     };
