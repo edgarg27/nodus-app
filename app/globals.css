@@ -11237,15 +11237,17 @@ a.stat-card {
   z-index: 9998;
 }
 
-/* Gorrito de Santa sobre los avatares de cuenta (admin/dirección y cliente) */
+/* Gorrito de Santa sobre los avatares de cuenta y de las listas de clientes */
 body.navidad .panel-avatar,
-body.navidad .cli-avatar {
+body.navidad .cli-avatar,
+body.navidad .cliente-avatar {
   position: relative;
   overflow: visible;
 }
 
 body.navidad .panel-avatar::after,
-body.navidad .cli-avatar::after {
+body.navidad .cli-avatar::after,
+body.navidad .cliente-avatar::after {
   content: "";
   position: absolute;
   background-repeat: no-repeat;
@@ -11269,6 +11271,14 @@ body.navidad .cli-avatar::after {
   height: 38px;
   top: -28px;
   left: 8px;
+}
+
+/* En las listas el gorro es algo más chico para no invadir la fila de arriba */
+body.navidad .cliente-avatar::after {
+  width: 46px;
+  height: 33px;
+  top: -20px;
+  left: 6px;
 }
 
 /* Gorro sobre el logo del login (el wrapper lo anima junto con el logo) */

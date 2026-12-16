@@ -25,6 +25,9 @@ export default function Navidad() {
     document.body.classList.add("navidad");
 
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // En móvil bajamos resolución y densidad para que la nieve no se sienta lenta.
+    const esMovil = window.matchMedia("(max-width: 768px), (pointer: coarse)").matches;
+    const dprMax = esMovil ? 1 : 2;
 
     const canvas = document.createElement("canvas");
     canvas.className = "snow-canvas";
@@ -34,15 +37,15 @@ export default function Navidad() {
 
     let ancho = 0;
     let alto = 0;
-    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+    let dpr = Math.min(window.devicePixelRatio || 1, dprMax);
 
     type Copo = { x: number; y: number; r: number; vy: number; vx: number; fase: number; vang: number };
     let copos: Copo[] = [];
 
     function crearCopos() {
       // Densidad relativa al área; menos copos si se pide reducir movimiento.
-      const base = reduce ? 14000 : 7000;
-      const cantidad = Math.min(reduce ? 40 : 160, Math.round((ancho * alto) / base));
+      const base = reduce ? 14000 : esMovil ? 16000 : 7000;
+      const cantidad = Math.min(reduce ? 40 : esMovil ? 55 : 160, Math.round((ancho * alto) / base));
       copos = Array.from({ length: cantidad }, () => nuevoCopo(true));
     }
 
@@ -63,7 +66,7 @@ export default function Navidad() {
     function redimensionar() {
       ancho = window.innerWidth;
       alto = window.innerHeight;
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      dpr = Math.min(window.devicePixelRatio || 1, dprMax);
       canvas.width = Math.floor(ancho * dpr);
       canvas.height = Math.floor(alto * dpr);
       canvas.style.width = ancho + "px";
@@ -76,7 +79,10 @@ export default function Navidad() {
     function dibujar() {
       if (!ctx) return;
       ctx.clearRect(0, 0, ancho, alto);
-      ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
+      // Un solo trazo + un solo fill() para todos los copos (mucho más barato
+      // que un beginPath/fill por copo, sobre todo en móvil).
+      ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
+      ctx.beginPath();
       for (const c of copos) {
         c.fase += c.vang;
         c.y += c.vy;
@@ -86,12 +92,10 @@ export default function Navidad() {
         }
         if (c.x < -8) c.x = ancho + 8;
         else if (c.x > ancho + 8) c.x = -8;
-        ctx.globalAlpha = 0.5 + Math.min(c.r / 3.6, 0.5);
-        ctx.beginPath();
+        ctx.moveTo(c.x + c.r, c.y);
         ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2);
-        ctx.fill();
       }
-      ctx.globalAlpha = 1;
+      ctx.fill();
       raf = window.requestAnimationFrame(dibujar);
     }
 
