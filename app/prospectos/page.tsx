@@ -63,6 +63,9 @@ export default function ProspectosPage() {
   const [miNombre, setMiNombre] = useState("");
   const [centro, setCentro] = useState<string | null>(null);
   const [centrosDisponibles, setCentrosDisponibles] = useState<string[]>([]);
+  // Centros en los que trabaja quien no es global ni de un solo centro: los de su rol
+  // (CENTROS_POR_ROL) o, para una asesora de ventas, los de su lista en centros_permitidos.
+  const [misCentros, setMisCentros] = useState<string[] | null>(null);
   const [nombrePorRegistradoPor, setNombrePorRegistradoPor] = useState<Record<string, string>>({});
 
   const esGlobal = ROLES_GLOBALES.includes(miRol);
@@ -124,14 +127,23 @@ export default function ProspectosPage() {
       miCentro = miCentro || CENTROS_SUGERIDOS[0];
     }
     // Ejecutiva de Ventas: registra solo en los centros de León (ve los de todos, sin modificarlos).
-    const centrosRol = CENTROS_POR_ROL[rol];
+    let centrosRol: string[] | null = CENTROS_POR_ROL[rol] || null;
+    // Asesora de ventas que vende para varios centros (p. ej. ventas en línea): registra y da
+    // seguimiento en los de su lista (ver migracion_ventas_prospectos_varios_centros.sql).
+    if (!centrosRol && rol === "ventas") {
+      const { data: permitidos } = await supabase.from("centros_permitidos").select("centro").eq("user_id", user.id);
+      const lista = (permitidos || []).map((c) => c.centro as string);
+      if (lista.length > 0) centrosRol = CENTROS_SUGERIDOS.filter((c) => lista.includes(c));
+    }
+    setMisCentros(centrosRol);
     if (centrosRol) {
       setCentrosDisponibles(centrosRol);
       if (!miCentro || !centrosRol.includes(miCentro)) miCentro = centrosRol[0];
     }
     setCentro(miCentro);
     // El admin de un centro abre viendo su centro; los roles globales, todos.
-    setFCentro(ROLES_GLOBALES.includes(rol) ? "" : profile?.centro || "");
+    // La asesora de varios centros abre viendo todos los suyos.
+    setFCentro(ROLES_GLOBALES.includes(rol) || (rol === "ventas" && centrosRol) ? "" : profile?.centro || "");
     setFormProspecto((f) => ({ ...f, centroInteres: miCentro || "" }));
     await listaLista;
     setLoading(false);
@@ -440,7 +452,7 @@ export default function ProspectosPage() {
           ← Regresar
         </Link>
         <p className="rep-title">Prospectos</p>
-        <p className="rep-sub">{CENTROS_POR_ROL[miRol] ? CENTROS_POR_ROL[miRol].join(" · ") : centro || "Todos los centros"}</p>
+        <p className="rep-sub">{misCentros ? misCentros.join(" · ") : centro || "Todos los centros"}</p>
       </div>
 
       <div className="rep-content">
@@ -516,7 +528,7 @@ export default function ProspectosPage() {
                   <option value="" hidden>
                     Centro de interés
                   </option>
-                  {(esGlobal || CENTROS_POR_ROL[miRol] ? centrosDisponibles : centro ? [centro] : CENTROS_SUGERIDOS).map((c) => (
+                  {(esGlobal || misCentros ? centrosDisponibles : centro ? [centro] : CENTROS_SUGERIDOS).map((c) => (
                     <option key={c} value={c}>
                       {c}
                     </option>
@@ -640,7 +652,7 @@ export default function ProspectosPage() {
                         const seg = resumenSeguimiento(p.id);
                         // Ejecutiva de Ventas ve los prospectos de todos los centros, pero solo
                         // trabaja los de León; los demás le salen de solo consulta.
-                        const soloConsulta = !!CENTROS_POR_ROL[miRol] && !CENTROS_POR_ROL[miRol].includes(p.centro || "");
+                        const soloConsulta = !!misCentros && !misCentros.includes(p.centro || "");
                         return (
                           <div className="item-card" key={p.id} style={{ marginBottom: 8 }}>
                             <div className="item-card-info">
@@ -747,7 +759,7 @@ export default function ProspectosPage() {
                               )}
                               {/* Los prospectos se ven y se les da seguimiento desde cualquier centro,
                                   pero solo los borra su propio centro (migracion_prospectos_compartidos.sql). */}
-                              {!soloConsulta && (esGlobal || p.centro === centro || (!!p.centro && !!CENTROS_POR_ROL[miRol]?.includes(p.centro))) && (
+                              {!soloConsulta && (esGlobal || p.centro === centro || (!!p.centro && !!misCentros?.includes(p.centro))) && (
                                 <button className="tel-borrar-btn" onClick={() => setConfirmandoBorrarId(p.id)}>
                                   🗑
                                 </button>
