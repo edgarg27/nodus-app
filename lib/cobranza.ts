@@ -36,6 +36,8 @@ export type Cargo = {
   tipo: TipoCargo;
   comprobanteUrl: string | null;
   folio: string | null;
+  // Folio fiscal (serie + folio del CFDI, ej. "A-481"). Solo existe si ya se timbró; null si falta factura.
+  folioFiscal: string | null;
   centro: string | null;
   // true solo si el cargo ya está respaldado por un CFDI timbrado (uuid_cfdi). Si el estado de cuenta solo se
   // integró pero no se timbró, o es un cargo suelto sin factura, es false ("falta factura").
@@ -82,7 +84,7 @@ export async function cargarCobranza(admin: Admin, opts: { centro: string | null
     admin.from("pagos").select("id, user_id, concepto, monto, estado, adicional_tipo, factura_id, created_at, fecha_pago, comprobante_url, centro").in("user_id", t)
   );
   const facturas = await enTrozos<any>(ids, (t) =>
-    admin.from("facturas").select("id, user_id, folio, concepto, monto, estado, fecha_emision, fecha_vencimiento, cancelacion_estatus, centro, uuid_cfdi").in("user_id", t)
+    admin.from("facturas").select("id, user_id, folio, serie, folio_fiscal, concepto, monto, estado, fecha_emision, fecha_vencimiento, cancelacion_estatus, centro, uuid_cfdi").in("user_id", t)
   );
   const facturaPorId = new Map(facturas.map((f) => [f.id, f]));
   const facturasConPagos = new Set(pagos.map((p) => p.factura_id).filter(Boolean));
@@ -109,6 +111,7 @@ export async function cargarCobranza(admin: Admin, opts: { centro: string | null
       tipo,
       comprobanteUrl: p.comprobante_url || null,
       folio: f?.folio || null,
+      folioFiscal: f && f.serie ? f.serie + "-" + (f.folio_fiscal || "") : null,
       centro: p.centro || null,
       // Facturado solo si su estado de cuenta ya se timbró (tiene CFDI).
       facturado: !!(f && f.uuid_cfdi),
@@ -128,6 +131,7 @@ export async function cargarCobranza(admin: Admin, opts: { centro: string | null
       tipo: tipoDeCargo(f.concepto, null),
       comprobanteUrl: null,
       folio: f.folio,
+      folioFiscal: f.serie ? f.serie + "-" + (f.folio_fiscal || "") : null,
       centro: f.centro || null,
       facturado: !!f.uuid_cfdi,
     });
