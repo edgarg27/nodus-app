@@ -719,30 +719,10 @@ export default function CobranzaPage() {
 
             {/* KPI: cambian con los filtros */}
             <div className="cb-kpis">
-              <button type="button" className={"cb-kpi cb-kpi-azul" + (pestana === "todos" ? " activa" : "")} onClick={() => setPestana("todos")}>
-                <span className="cb-kpi-lbl">Por cobrar</span>
-                <span className="cb-kpi-val">{moneda(kpis.porCobrar.monto)}</span>
-                <span className="cb-kpi-sub">{kpis.porCobrar.clientes} cliente(s) con saldo</span>
-              </button>
-              <button type="button" className={"cb-kpi" + (pestana === "con_factura" ? " activa" : "")} onClick={() => setPestana("con_factura")}>
-                <span className="cb-kpi-lbl">Por cobrar · con factura</span>
+              <button type="button" className={"cb-kpi cb-kpi-azul" + (pestana === "con_factura" ? " activa" : "")} onClick={() => setPestana("con_factura")}>
+                <span className="cb-kpi-lbl">Facturado</span>
                 <span className="cb-kpi-val">{moneda(kpis.conFactura.monto)}</span>
-                <span className="cb-kpi-sub">{kpis.conFactura.clientes} cliente(s) con CFDI</span>
-              </button>
-              <button type="button" className={"cb-kpi" + (pestana === "falta_factura" ? " activa" : "")} onClick={() => setPestana("falta_factura")}>
-                <span className="cb-kpi-lbl">Por cobrar · falta factura</span>
-                <span className="cb-kpi-val" style={{ color: "#6b21a8" }}>{moneda(kpis.faltaFactura.monto)}</span>
-                <span className="cb-kpi-sub">{kpis.faltaFactura.clientes} cliente(s) sin CFDI</span>
-              </button>
-              <button type="button" className={"cb-kpi cb-kpi-roja" + (pestana === "vencidos" ? " activa" : "")} onClick={() => setPestana("vencidos")}>
-                <span className="cb-kpi-lbl">Vencido</span>
-                <span className="cb-kpi-val">{moneda(kpis.vencido.monto)}</span>
-                <span className="cb-kpi-sub">{kpis.vencido.clientes} cliente(s) atrasados</span>
-              </button>
-              <button type="button" className={"cb-kpi cb-kpi-ambar" + (pestana === "por_vencer" ? " activa" : "")} onClick={() => setPestana("por_vencer")}>
-                <span className="cb-kpi-lbl">Por vencer · 7 días</span>
-                <span className="cb-kpi-val">{moneda(kpis.porVencer.monto)}</span>
-                <span className="cb-kpi-sub">{kpis.porVencer.clientes} cliente(s)</span>
+                <span className="cb-kpi-sub">{kpis.conFactura.clientes} cliente(s) con factura por cobrar</span>
               </button>
               <button type="button" className={"cb-kpi cb-kpi-verde" + (pestana === "corriente" ? " activa" : "")} onClick={() => setPestana("corriente")}>
                 <span className="cb-kpi-lbl">Pagado</span>
@@ -750,6 +730,11 @@ export default function CobranzaPage() {
                 <span className="cb-kpi-sub">
                   {kpis.pagado.pagos} pago(s) · {textoPeriodo.toLowerCase()}
                 </span>
+              </button>
+              <button type="button" className={"cb-kpi" + (pestana === "falta_factura" ? " activa" : "")} onClick={() => setPestana("falta_factura")}>
+                <span className="cb-kpi-lbl">Pendiente</span>
+                <span className="cb-kpi-val" style={{ color: "#6b21a8" }}>{moneda(kpis.faltaFactura.monto)}</span>
+                <span className="cb-kpi-sub">{kpis.faltaFactura.clientes} cliente(s) sin factura</span>
               </button>
             </div>
 
