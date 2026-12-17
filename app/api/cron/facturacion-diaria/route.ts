@@ -27,6 +27,10 @@ const DIAS_RECORDATORIO_ANTES = 3;
 // y la mora del 3% corre a partir del día 11. El día de pago del contrato solo marca cuándo se genera.
 const DIAS_PARA_PAGAR_RENTA = 10;
 
+// Dic 2026: la penalización por mora (recargo 3%) se agrega a mano desde finanzas.
+// El cron deja de generarla automáticamente. Para reactivarla, poner en true.
+const MORA_AUTOMATICA: boolean = false;
+
 // Suma días a una fecha ISO (YYYY-MM-DD). Se ancla al mediodía para no cruzar de día por el huso horario.
 function sumarDiasISO(iso: string, dias: number): string {
   const d = new Date(iso + "T12:00:00");
@@ -360,6 +364,9 @@ async function procesarMensual(
   // La mora solo corre si la renta ya está timbrada (CFDI) y pasaron sus 10 días desde el timbrado. Sin CFDI no
   // hay recargo: el cliente todavía no tiene su factura.
   if (facturaRenta.uuid_cfdi && diaHoy > DIA_LIMITE_PAGO_MENSUAL && (!facturaRenta.fecha_vencimiento || hoyISO > facturaRenta.fecha_vencimiento)) {
+    // La renta vencida se marca siempre (idempotente); la penalización por mora solo si está activa.
+    await admin.from("facturas").update({ estado: "vencida" }).eq("id", facturaRenta.id);
+    if (!MORA_AUTOMATICA) return;
     if (await cargoDelPeriodo(admin, { userId, contratoId: contrato.id, periodo, tipo: "recargo" })) return;
     const cargoRecargoId = await apartarCargo(admin, { userId, contratoId: contrato.id, periodo, tipo: "recargo", origen: "cron" });
     if (!cargoRecargoId) return;
@@ -647,7 +654,7 @@ export async function POST(req: NextRequest) {
         if (estadoRenta && !estadoRenta.liquidada && !estadoRenta.cancelada && estadoRenta.factura.uuid_cfdi && vencimiento && hoyISO > vencimiento) {
           const renta = Number(contrato.renta_mensual) || 0;
           let recargo = 0;
-          if (renta > 0 && !(await cargoDelPeriodo(admin, { userId, contratoId: contrato.id, periodo, tipo: "recargo" }))) {
+          if (MORA_AUTOMATICA && renta > 0 && !(await cargoDelPeriodo(admin, { userId, contratoId: contrato.id, periodo, tipo: "recargo" }))) {
             const cargoRecargoId = await apartarCargo(admin, { userId, contratoId: contrato.id, periodo, tipo: "recargo", origen: "cron" });
             if (cargoRecargoId) {
               const nombreMes = hoy.toLocaleDateString("es-MX", { month: "long", year: "numeric" });
