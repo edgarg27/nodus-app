@@ -244,11 +244,14 @@ export async function cancelarComplemento(
   if (c.cancelacion_estatus === "cancelada") return { ok: false, error: "Ya está cancelado" };
   if (c.cancelacion_estatus === "en_proceso") return { ok: false, error: "Ya tiene una cancelación en proceso" };
   try {
-    const inv: any = await clienteFacturapi.invoices.cancel(c.facturapi_id, {
+    // Se solicita la cancelación al SAT (vía Facturapi). Por decisión de finanzas (dic 2026),
+    // en la app se marca cancelada de inmediato: su importe vuelve al saldo de las facturas sin
+    // esperar la autorización del cliente ante el SAT. Finanzas verifica aparte que el SAT la confirme.
+    await clienteFacturapi.invoices.cancel(c.facturapi_id, {
       motive: opts.motivo as any,
       ...(opts.motivo === "01" && opts.sustitutaUuid ? { substitution: opts.sustitutaUuid } : {}),
     });
-    const estatus = estatusDesdeFacturapi(inv) ?? "en_proceso";
+    const estatus = "cancelada";
     await admin
       .from("complementos_pago")
       .update({
