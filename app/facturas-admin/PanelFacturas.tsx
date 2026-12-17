@@ -388,7 +388,7 @@ export default function PanelFacturas({ modo }: { modo: "estados" | "timbradas" 
   const [filtroCfdi, setFiltroCfdi] = useState("");
 
   const hayFiltrosActivos =
-    !!busqueda || !!filtroEstado || !!filtroFuente || !!filtroDesde || !!filtroHasta || soloSinCliente || !!filtroCliente || !!filtroCfdi;
+    !!busqueda || !!filtroEstado || !!filtroFuente || !!filtroDesde || !!filtroHasta || soloSinCliente || !!filtroCliente || !!filtroCfdi || !!filtroTipo;
 
   // La lista no se muestra completa de entrada: primero se busca un cliente (o se pide ver todas).
   const [verTodas, setVerTodas] = useState(false);
@@ -1129,6 +1129,16 @@ export default function PanelFacturas({ modo }: { modo: "estados" | "timbradas" 
                     </select>
                   </div>
                 )}
+                {pestana === "timbradas" && (
+                  <div>
+                    <p className="sub-label">Mostrar</p>
+                    <select value={filtroTipo} onChange={(e) => setFiltroTipo(e.target.value)}>
+                      <option value="">Facturas y complementos</option>
+                      <option value="I">Solo facturas</option>
+                      <option value="P">Solo complementos</option>
+                    </select>
+                  </div>
+                )}
                 <div>
                   <p className="sub-label">Fuente</p>
                   <select value={filtroFuente} onChange={(e) => setFiltroFuente(e.target.value)}>
@@ -1261,14 +1271,6 @@ export default function PanelFacturas({ modo }: { modo: "estados" | "timbradas" 
                         <option value="">Todos</option>
                         <option value="PUE">PUE · una sola exhibición</option>
                         <option value="PPD">PPD · pago diferido</option>
-                      </select>
-                    </label>
-                    <label className="ft-campo">
-                      <span>Tipo de comprobante</span>
-                      <select value={filtroTipo} onChange={(e) => setFiltroTipo(e.target.value)}>
-                        <option value="">Todos</option>
-                        <option value="I">Ingreso (factura)</option>
-                        <option value="P">Pago (complemento)</option>
                       </select>
                     </label>
                   </div>
