@@ -63,6 +63,7 @@ type Pestana = "todos" | "corriente" | "por_vencer" | "vencidos" | "sin_pago" | 
 
 type Fila = {
   c: ClienteCobranza;
+  folios: string[];
   saldo: number;
   vencido: number;
   porVencer: number;
@@ -257,6 +258,7 @@ export default function CobranzaPage() {
         const estado: Estado = saldo <= 0 ? "al_corriente" : vencido > 0 ? "vencido" : porVencer > 0 ? "por_vencer" : "pendiente";
         return {
           c,
+          folios: Array.from(new Set(suyos.map((x) => x.folio).filter(Boolean))) as string[],
           saldo,
           vencido,
           porVencer,
@@ -779,13 +781,8 @@ export default function CobranzaPage() {
                     ["corriente", "Al corriente"],
                     ["por_vencer", "Por vencer"],
                     ["vencidos", "Vencidos"],
-                    ["sin_pago", "Sin pago registrado"],
                     ["con_factura", "Con factura"],
                     ["falta_factura", "Falta factura"],
-                    ["promesa", "Con promesa"],
-                    ["revisar", "Comprobantes por revisar"],
-                    ["suspendidos", "Suspendidos"],
-                    ["bajas", "Bajas con adeudo"],
                   ] as [Pestana, string][]
                 ).map(([p, label]) => (
                   <button key={p} type="button" className={pestana === p ? "activa" : ""} onClick={() => setPestana(p)}>
@@ -821,6 +818,13 @@ export default function CobranzaPage() {
                               <div className="cb-cliente-sub">
                                 {[f.c.numero_usuario, nombreDe(f.c) !== f.c.nombre ? f.c.nombre : null].filter(Boolean).join(" · ") || correoVisible(f.c.email)}
                               </div>
+                              {f.folios.length > 0 && (
+                                <div className="cb-cliente-sub" style={{ color: "#254b8c" }}>
+                                  {f.folios.length === 1 ? "Factura " : "Facturas "}
+                                  {f.folios.slice(0, 4).join(", ")}
+                                  {f.folios.length > 4 ? ` +${f.folios.length - 4}` : ""}
+                                </div>
+                              )}
                               {f.c.notas && (
                                 <div style={{ fontSize: 12, color: "#6b21a8", background: "#f3e8ff", borderRadius: 6, padding: "2px 8px", marginTop: 4, display: "inline-block", whiteSpace: "pre-wrap" }}>
                                   📝 {f.c.notas}
