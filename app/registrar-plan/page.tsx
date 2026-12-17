@@ -55,14 +55,22 @@ function RegistrarPlanInner() {
     const { data: profile } = await supabase.from("profiles").select("rol, centro").eq("id", user.id).single();
     const rol = profile?.rol || "";
     setMiRol(rol);
-    const centrosRol = CENTROS_POR_ROL[rol];
+    let centrosRol: string[] | undefined = CENTROS_POR_ROL[rol];
+    // Asesora de ventas que vende para varios centros (p. ej. ventas en línea): cotiza en los de
+    // su lista de centros_permitidos (ver migracion_ventas_prospectos_varios_centros.sql).
+    if (!centrosRol && rol === "ventas") {
+      const { data: permitidos } = await supabase.from("centros_permitidos").select("centro").eq("user_id", user.id);
+      const lista = (permitidos || []).map((c) => c.centro as string);
+      if (lista.length > 0) centrosRol = CENTROS_SUGERIDOS.filter((c) => lista.includes(c));
+    }
     if (ROLES_GLOBALES.includes(rol)) {
       setCentrosDisponibles(CENTROS_SUGERIDOS);
       setCentro(centroDesdeUrl || profile?.centro || CENTROS_SUGERIDOS[0]);
     } else if (centrosRol) {
-      // Ejecutiva de Ventas: cotiza solo en los centros de León.
+      // Ejecutiva de Ventas: cotiza solo en los centros de León. Asesora de varios centros: los suyos.
       setCentrosDisponibles(centrosRol);
-      setCentro(centroDesdeUrl && centrosRol.includes(centroDesdeUrl) ? centroDesdeUrl : centrosRol[0]);
+      const preferido = centroDesdeUrl || (rol === "ventas" ? profile?.centro || "" : "");
+      setCentro(centrosRol.includes(preferido) ? preferido : centrosRol[0]);
     } else {
       setCentro(profile?.centro || null);
     }
