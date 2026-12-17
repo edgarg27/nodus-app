@@ -143,9 +143,14 @@ export async function cargarCobranza(admin: Admin, opts: { centro: string | null
     montoAdeudado: Number(ct.monto_adeudado) || 0,
   }));
 
-  // Clientes: los activos, más los inactivos (bajas) que todavía deben algo.
-  const conDeuda = new Set([...cargos.map((c) => c.userId), ...bajas.map((b) => b.userId)]);
-  const clientes = todos.filter((c) => c.activo || conDeuda.has(c.id));
+  // Clientes: los activos, más los inactivos que de verdad deben algo cobrable:
+  // una baja marcada CON adeudo (contrato inactivo_debe) o un cargo YA timbrado
+  // (CFDI) sin pagar. Una baja SIN adeudo con un cargo viejo sin timbrar ya no
+  // aparece: al dar de baja esos cargos se cancelan (ver /api/dar-baja-cliente),
+  // y los que quedaron de antes simplemente dejan de mostrarse.
+  const bajaConAdeudo = new Set(bajas.map((b) => b.userId));
+  const conCargoTimbrado = new Set(cargos.filter((c) => c.facturado).map((c) => c.userId));
+  const clientes = todos.filter((c) => c.activo || bajaConAdeudo.has(c.id) || conCargoTimbrado.has(c.id));
   return { clientes, cargos, pagados, bajas };
 }
 
