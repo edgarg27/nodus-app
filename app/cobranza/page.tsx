@@ -258,7 +258,7 @@ export default function CobranzaPage() {
         const estado: Estado = saldo <= 0 ? "al_corriente" : vencido > 0 ? "vencido" : porVencer > 0 ? "por_vencer" : "pendiente";
         return {
           c,
-          folios: Array.from(new Set(suyos.map((x) => x.folio).filter(Boolean))) as string[],
+          folios: Array.from(new Set(suyos.map((x) => x.folioFiscal).filter(Boolean))) as string[],
           saldo,
           vencido,
           porVencer,
