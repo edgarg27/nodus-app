@@ -619,6 +619,8 @@ export default function PanelFacturas({ modo }: { modo: "estados" | "timbradas" 
   const [formaPagoComp, setFormaPagoComp] = useState("03");
   const [fechaPagoComp, setFechaPagoComp] = useState("");
   const [importesComp, setImportesComp] = useState<Record<string, string>>({});
+  // Por factura: "completo" (el importe se fija al saldo) o "parcial" (se edita el monto).
+  const [tipoComp, setTipoComp] = useState<Record<string, "completo" | "parcial">>({});
   const [emitiendoComp, setEmitiendoComp] = useState(false);
   const [numeroOpComp, setNumeroOpComp] = useState("");
   const [notasComp, setNotasComp] = useState("");
@@ -657,6 +659,7 @@ export default function PanelFacturas({ modo }: { modo: "estados" | "timbradas" 
     setFormaPagoComp("03");
     setFechaPagoComp(hoyMexicoISO());
     setImportesComp(Object.fromEntries(ids.map((id) => [id, String(saldoDe(id))])));
+    setTipoComp(Object.fromEntries(ids.map((id) => [id, "completo" as const])));
     setNumeroOpComp("");
     setNotasComp("");
     setComprobanteComp(null);
@@ -668,6 +671,11 @@ export default function PanelFacturas({ modo }: { modo: "estados" | "timbradas" 
     const items = modalComplemento.ids.map((id) => ({ facturaId: id, importe: Number(importesComp[id]) }));
     if (items.some((i) => !(i.importe > 0))) {
       setErrorComp("Escribe un importe mayor a cero para cada factura");
+      return;
+    }
+    const seExcede = items.find((i) => i.importe > saldoDe(i.facturaId) + 0.001);
+    if (seExcede) {
+      setErrorComp("El importe no puede ser mayor al saldo de la factura");
       return;
     }
     setEmitiendoComp(true);
@@ -1300,23 +1308,51 @@ export default function PanelFacturas({ modo }: { modo: "estados" | "timbradas" 
                 <div className="form-card" style={{ maxWidth: 480, width: "100%", maxHeight: "90vh", overflow: "auto" }} onClick={(e) => e.stopPropagation()}>
                   <p className="contrato-cliente-nombre">Complemento de pago</p>
                   <p style={{ fontSize: 12, color: "#666", margin: "4px 0 10px" }}>
-                    Un solo complemento cubre las facturas de abajo. El importe de cada una viene con su saldo; si el cliente pagó menos, cámbialo (queda como parcialidad).
+                    Un solo complemento cubre las facturas de abajo. Elige si el cliente pagó <b>completo</b> (todo el saldo) o
+                    <b> parcial</b> (un abono); en parcial escribe el monto y queda como parcialidad.
                   </p>
                   {modalComplemento.ids.map((id) => {
                     const f = facturas.find((x) => x.id === id);
                     if (!f) return null;
+                    const saldo = saldoDe(id);
+                    const tipo = tipoComp[id] || "completo";
+                    const importe = Number(importesComp[id]) || 0;
+                    const restante = Math.round((saldo - importe) * 100) / 100;
                     return (
-                      <div key={id} style={{ marginBottom: 8 }}>
+                      <div key={id} style={{ marginBottom: 10 }}>
                         <p className="sub-label">
-                          {f.cliente_nombre} · {f.folio} · saldo {"$"}{saldoDe(id).toLocaleString("es-MX")}
+                          {f.cliente_nombre} · {f.folio} · saldo {dinero(saldo)}
                         </p>
-                        <input
-                          type="number"
-                          min="0"
-                          step="0.01"
-                          value={importesComp[id] ?? ""}
-                          onChange={(e) => setImportesComp((m) => ({ ...m, [id]: e.target.value }))}
-                        />
+                        <div style={{ display: "flex", gap: 8 }}>
+                          <select
+                            value={tipo}
+                            style={{ maxWidth: 160 }}
+                            onChange={(e) => {
+                              const v = e.target.value as "completo" | "parcial";
+                              setTipoComp((m) => ({ ...m, [id]: v }));
+                              // Completo: el importe vuelve a ser el saldo completo.
+                              if (v === "completo") setImportesComp((m) => ({ ...m, [id]: String(saldo) }));
+                            }}
+                          >
+                            <option value="completo">Pago completo</option>
+                            <option value="parcial">Pago parcial</option>
+                          </select>
+                          <input
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            max={saldo}
+                            value={importesComp[id] ?? ""}
+                            disabled={tipo === "completo"}
+                            onChange={(e) => setImportesComp((m) => ({ ...m, [id]: e.target.value }))}
+                            style={{ flex: 1 }}
+                          />
+                        </div>
+                        {tipo === "parcial" && (
+                          <p style={{ fontSize: 12, color: restante < 0 ? "#A32D2D" : "#666", margin: "4px 0 0" }}>
+                            {restante < 0 ? "El importe supera el saldo de la factura" : "Después de este pago quedará un saldo de " + dinero(restante)}
+                          </p>
+                        )}
                       </div>
                     );
                   })}
