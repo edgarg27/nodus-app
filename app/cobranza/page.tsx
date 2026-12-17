@@ -148,6 +148,13 @@ export default function CobranzaPage() {
     enviando: boolean;
     error: string;
   } | null>(null);
+  const [recargos, setRecargos] = useState<{
+    cargando: boolean;
+    lista: { id: string; folio: string; concepto: string; monto: number; centro: string | null; cliente: string; fechaEmision: string }[];
+    total: number;
+    procesando: boolean;
+    error: string;
+  } | null>(null);
 
   useEffect(() => {
     // Los enlaces viejos a la pestaña de gastos (/cobranza?tab=gastos) llevan a Gastos.
@@ -538,6 +545,35 @@ export default function CobranzaPage() {
     }
   }
 
+  // ---------- Cancelar recargos automáticos pendientes ----------
+  async function abrirRecargos() {
+    setMenu(null);
+    setRecargos({ cargando: true, lista: [], total: 0, procesando: false, error: "" });
+    try {
+      const res = await fetch("/api/facturas/recargos-pendientes", { cache: "no-store" });
+      const d = await res.json();
+      if (!res.ok) return setRecargos({ cargando: false, lista: [], total: 0, procesando: false, error: d.error || "No se pudo cargar" });
+      setRecargos({ cargando: false, lista: d.recargos || [], total: d.total || 0, procesando: false, error: "" });
+    } catch {
+      setRecargos({ cargando: false, lista: [], total: 0, procesando: false, error: "No se pudo conectar. Intenta de nuevo." });
+    }
+  }
+
+  async function cancelarRecargos() {
+    if (!recargos) return;
+    setRecargos({ ...recargos, procesando: true, error: "" });
+    try {
+      const res = await fetch("/api/facturas/recargos-pendientes", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+      const d = await res.json();
+      if (!res.ok) return setRecargos({ ...recargos, procesando: false, error: d.error || "No se pudo cancelar" });
+      setRecargos(null);
+      setAviso(`Se cancelaron ${d.cancelados} recargo(s) automático(s) por ${moneda(d.montoCancelado || 0)}`);
+      cargar();
+    } catch {
+      setRecargos({ ...recargos, procesando: false, error: "No se pudo conectar. Intenta de nuevo." });
+    }
+  }
+
   // ---------- Exportación ----------
   const sufijo = () => ["cobranza", centro || "todos", anio, mes].filter(Boolean).join("-").replace(/\s+/g, "_");
   function exportarCartera() {
@@ -656,6 +692,11 @@ export default function CobranzaPage() {
                   <button type="button" className="ft-btn-sec" onClick={limpiarFiltros}>
                     Limpiar filtros
                   </button>
+                  {puedeRegistrar && (
+                    <button type="button" className="ft-btn-sec" onClick={abrirRecargos}>
+                      Cancelar recargos automáticos
+                    </button>
+                  )}
                   {puedeRegistrar && (
                     <button type="button" className="ft-btn-buscar" onClick={() => abrirRecordatorio()}>
                       <IconoCampana /> Enviar recordatorios
@@ -1009,10 +1050,6 @@ export default function CobranzaPage() {
             <button type="button" disabled={!puedeRegistrar} onClick={() => cambiarSuspension(menuFila.c, nombreDe(menuFila.c))}>
               {menuFila.c.suspendido ? "Reactivar servicios" : "Suspender servicios"}
             </button>
-            <a href={`/facturas-admin/estados-de-cuenta?cliente=${menuFila.c.id}`}>Ver estados de cuenta</a>
-            <a href={`/facturas-admin/timbradas?cliente=${menuFila.c.id}${menuFila.c.centro ? "&centro=" + encodeURIComponent(menuFila.c.centro) : ""}`}>
-              Ver facturas timbradas
-            </a>
           </div>
         </>
       )}
@@ -1234,6 +1271,56 @@ export default function CobranzaPage() {
               >
                 {recordatorio.enviando ? "Enviando..." : "Enviar"}
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Cancelar recargos automáticos pendientes */}
+      {recargos && (
+        <div className="modal-overlay" onClick={() => !recargos.procesando && setRecargos(null)}>
+          <div className="modal-card cb-modal" onClick={(e) => e.stopPropagation()}>
+            <div>
+              <p className="cb-modal-titulo">Cancelar recargos automáticos</p>
+              <p className="cb-modal-sub">Recargos del 3% por pago tardío que generó el sistema y que siguen pendientes.</p>
+            </div>
+            <p className="cb-nota">
+              Son cargos que creó la mora automática (ya apagada) y que nunca se timbraron. Cancelarlos quita el "falta
+              factura" de esos clientes; su renta ya facturada no se toca. La mora que haga falta se agrega a mano.
+            </p>
+            {recargos.cargando ? (
+              <p className="cb-nota">Cargando…</p>
+            ) : recargos.lista.length === 0 ? (
+              <p className="cb-nota">No hay recargos automáticos pendientes. Todo limpio. 🎉</p>
+            ) : (
+              <>
+                <div className="cb-total">
+                  <span>{recargos.lista.length} recargo(s) por cancelar</span>
+                  <span>{moneda(recargos.total)}</span>
+                </div>
+                <div className="cb-lista" style={{ maxHeight: 240 }}>
+                  {recargos.lista.map((r) => (
+                    <label key={r.id} style={{ cursor: "default" }}>
+                      <span>
+                        {r.cliente}
+                        <small>{[r.concepto, r.centro].filter(Boolean).join(" · ")}</small>
+                      </span>
+                      <b>{moneda(r.monto)}</b>
+                    </label>
+                  ))}
+                </div>
+              </>
+            )}
+            {recargos.error && <p className="cb-error">{recargos.error}</p>}
+            <div className="cb-botones">
+              <button type="button" className="ft-btn-sec" disabled={recargos.procesando} onClick={() => setRecargos(null)}>
+                {recargos.lista.length === 0 ? "Cerrar" : "Cancelar"}
+              </button>
+              {recargos.lista.length > 0 && (
+                <button type="button" className="ft-btn-buscar" disabled={recargos.procesando || recargos.cargando} onClick={cancelarRecargos}>
+                  {recargos.procesando ? "Cancelando..." : `Cancelar ${recargos.lista.length} recargo(s)`}
+                </button>
+              )}
             </div>
           </div>
         </div>
