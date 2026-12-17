@@ -90,6 +90,38 @@ export async function POST(req: NextRequest) {
   await admin.from("oficinas").update({ estado: "disponible", cliente_id: null }).eq("cliente_id", clienteId);
   hechos.push("oficina liberada");
 
+  // 1.5) Baja SIN adeudo: el cliente quedó saldado. Se cancelan sus cargos
+  //      pendientes que todavía NO están timbrados (estados de cuenta sin CFDI
+  //      y pagos sueltos), para que no sigan apareciendo en Cobranza ni en el
+  //      buscador de Facturas. NO se toca nada timbrado (CFDI) ni ya pagado;
+  //      si quedara un adeudo real, la baja debió marcarse "con adeudo".
+  if (!debe) {
+    const { error: errFact } = await admin
+      .from("facturas")
+      .update({ estado: "cancelada" })
+      .eq("user_id", clienteId)
+      .is("uuid_cfdi", null)
+      .not("estado", "in", "(pagada,cancelada)");
+    if (errFact) return fallo("cancelar sus estados de cuenta pendientes", errFact.message);
+
+    // Pagos pendientes: cargos sueltos y los ligados a estados de cuenta sin
+    // timbrar. Se dejan intactos los ligados a una factura ya timbrada
+    // (complementos de pago PPD).
+    const { data: timbradas } = await admin.from("facturas").select("id").eq("user_id", clienteId).not("uuid_cfdi", "is", null);
+    const idsTimbradas = new Set((timbradas || []).map((f) => f.id as string));
+    const { data: pagosPend } = await admin
+      .from("pagos")
+      .select("id, factura_id")
+      .eq("user_id", clienteId)
+      .not("estado", "in", "(pagado,cancelado,rechazado)");
+    const idsPagosCancelar = (pagosPend || []).filter((p) => !p.factura_id || !idsTimbradas.has(p.factura_id)).map((p) => p.id);
+    if (idsPagosCancelar.length > 0) {
+      const { error: errPagos } = await admin.from("pagos").update({ estado: "cancelado" }).in("id", idsPagosCancelar);
+      if (errPagos) return fallo("cancelar sus pagos pendientes", errPagos.message);
+    }
+    hechos.push("cargos pendientes sin timbrar cancelados");
+  }
+
   // 2) Extensión/DID: avisar a sistemas para que la libere en el
   //    conmutador y quitarla (es lo único que se borra: es una línea que
   //    se le asigna a otro).

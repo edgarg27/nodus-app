@@ -25,13 +25,16 @@ export async function GET(req: NextRequest) {
   if (!centro) return NextResponse.json({ error: "Falta el centro" }, { status: 400 });
 
   const admin = createAdminClient();
-  const { data: propios } = await admin.from("profiles").select(CAMPOS).eq("rol", "cliente").eq("centro", centro).order("nombre");
+  // Solo clientes activos: a un cliente dado de baja ya no se le integran facturas
+  // nuevas (su adeudo, si lo hubiera, se timbra desde Estados de cuenta). activo
+  // null = clientes viejos sin la columna, se tratan como activos.
+  const { data: propios } = await admin.from("profiles").select(CAMPOS).eq("rol", "cliente").eq("centro", centro).or("activo.is.null,activo.eq.true").order("nombre");
   const idsPropios = new Set((propios || []).map((p) => p.id));
 
   const { data: contratos } = await admin.from("contratos").select("user_id").eq("centro", centro).not("user_id", "is", null);
   const idsContrato = Array.from(new Set((contratos || []).map((c) => c.user_id as string))).filter((id) => !idsPropios.has(id));
   const { data: porContrato } = idsContrato.length
-    ? await admin.from("profiles").select(CAMPOS).eq("rol", "cliente").in("id", idsContrato).order("nombre")
+    ? await admin.from("profiles").select(CAMPOS).eq("rol", "cliente").in("id", idsContrato).or("activo.is.null,activo.eq.true").order("nombre")
     : { data: [] as typeof propios };
 
   const clientes = [
