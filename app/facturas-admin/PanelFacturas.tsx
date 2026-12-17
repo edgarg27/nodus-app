@@ -1129,16 +1129,6 @@ export default function PanelFacturas({ modo }: { modo: "estados" | "timbradas" 
                     </select>
                   </div>
                 )}
-                {pestana === "timbradas" && (
-                  <div>
-                    <p className="sub-label">Mostrar</p>
-                    <select value={filtroTipo} onChange={(e) => setFiltroTipo(e.target.value)}>
-                      <option value="">Facturas y complementos</option>
-                      <option value="I">Solo facturas</option>
-                      <option value="P">Solo complementos</option>
-                    </select>
-                  </div>
-                )}
                 <div>
                   <p className="sub-label">Fuente</p>
                   <select value={filtroFuente} onChange={(e) => setFiltroFuente(e.target.value)}>
@@ -1242,6 +1232,14 @@ export default function PanelFacturas({ modo }: { modo: "estados" | "timbradas" 
                       <option value="cancelada">Cancelado</option>
                       <option value="en_proceso">Cancelación en proceso</option>
                       <option value="rechazada">Cancelación rechazada</option>
+                    </select>
+                  </label>
+                  <label className="ft-campo">
+                    <span>Mostrar</span>
+                    <select value={filtroTipo} onChange={(e) => setFiltroTipo(e.target.value)}>
+                      <option value="">Facturas y complementos</option>
+                      <option value="I">Solo facturas</option>
+                      <option value="P">Solo complementos</option>
                     </select>
                   </label>
                   <label className="ft-campo">
