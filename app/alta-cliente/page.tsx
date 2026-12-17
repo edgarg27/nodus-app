@@ -75,6 +75,34 @@ type ClienteExistente = {
   dia_pago: number | null;
 };
 
+// Para comparar al buscar clientes repetidos: sin acentos, mayúsculas ni espacios de más.
+function normalizarTexto(v: string | null | undefined) {
+  return String(v || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+// Los últimos 10 dígitos (quita lada +52, espacios y guiones). Menos de 10 no cuenta.
+function normalizarTelefono(v: string | null | undefined) {
+  const d = String(v || "").replace(/\D/g, "");
+  return d.length >= 10 ? d.slice(-10) : "";
+}
+
+// RFC genéricos (público en general / extranjero): los comparten muchos clientes, no indican que sea el mismo.
+const RFC_GENERICOS_DUPLICADO = ["XAXX010101000", "XEXX010101000"];
+
+type PosibleDuplicado = {
+  id: string;
+  nombre: string | null;
+  empresa: string | null;
+  numero_usuario: string | null;
+  activo: boolean | null;
+  motivos: string[];
+};
+
 function round2(n: number) {
   return Math.round(n * 100) / 100;
 }
@@ -516,8 +544,60 @@ function AltaClienteInner() {
   const [copiado, setCopiado] = useState(false);
   const [sinCorreoReal, setSinCorreoReal] = useState(false);
 
-  async function registrarCliente(e: React.FormEvent) {
-    e.preventDefault();
+  // Aviso de cliente posiblemente repetido: antes de crear la cuenta se buscan en el centro clientes con el mismo
+  // nombre, RFC, teléfono o correo. Solo avisa: si es otra persona, se crea de todos modos.
+  const [posiblesDuplicados, setPosiblesDuplicados] = useState<PosibleDuplicado[]>([]);
+  const [avisoMismoCliente, setAvisoMismoCliente] = useState("");
+
+  async function buscarPosiblesDuplicados(): Promise<PosibleDuplicado[]> {
+    if (!centro) return [];
+    const { data } = await supabase
+      .from("profiles")
+      .select("id, nombre, email, empresa, rfc, telefono, numero_usuario, activo")
+      .eq("rol", "cliente")
+      .eq("centro", centro);
+    const nombre = normalizarTexto(formCliente.nombre);
+    const rfc = normalizarRfc(formCliente.rfc);
+    const rfcCuenta = rfc && !RFC_GENERICOS_DUPLICADO.includes(rfc) ? rfc : "";
+    const telefono = normalizarTelefono(formCliente.telefono);
+    const correo = formCliente.email.trim().toLowerCase();
+    const encontrados: PosibleDuplicado[] = [];
+    for (const c of data || []) {
+      const motivos: string[] = [];
+      if (nombre && normalizarTexto(c.nombre) === nombre) motivos.push("mismo nombre");
+      if (rfcCuenta && normalizarRfc(c.rfc) === rfcCuenta) motivos.push("mismo RFC");
+      if (telefono && normalizarTelefono(c.telefono) === telefono) motivos.push("mismo teléfono");
+      if (correo && (c.email || "").trim().toLowerCase() === correo) motivos.push("mismo correo");
+      if (motivos.length > 0) {
+        encontrados.push({ id: c.id, nombre: c.nombre, empresa: c.empresa, numero_usuario: c.numero_usuario, activo: c.activo, motivos });
+      }
+    }
+    // Primero los activos y los que coinciden en más datos.
+    return encontrados.sort((a, b) => Number(b.activo !== false) - Number(a.activo !== false) || b.motivos.length - a.motivos.length);
+  }
+
+  // "Es el mismo cliente": si trae contrato para ligar, se pasa a "Ya tiene cuenta" con el cliente y el contrato
+  // ya elegidos; si no, no se crea nada y se le dice qué cuenta usar.
+  function usarClienteExistente(d: PosibleDuplicado) {
+    setPosiblesDuplicados([]);
+    if (d.activo !== false && modoContrato === "ligar" && contratoSeleccionadoId) {
+      setTipoAlta("existente");
+      setClienteExistenteId(d.id);
+      setBusquedaCliente(d.nombre || "");
+      setErrorCliente("");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+    setAvisoMismoCliente(
+      d.activo === false
+        ? `No se creó otra cuenta. ${d.nombre || "Ese cliente"} (${d.numero_usuario || "sin número"}) está dado de baja: si regresa, se reactiva desde su ficha.`
+        : `No se creó otra cuenta. Usa la de ${d.nombre || "ese cliente"} (${d.numero_usuario || "sin número"}): sus cobros y reservaciones van en esa misma cuenta.`
+    );
+  }
+
+  async function registrarCliente(e?: React.FormEvent, ignorarDuplicados = false) {
+    e?.preventDefault();
+    setAvisoMismoCliente("");
     setErrorCliente("");
     setErrorContrato("");
     if (!formCliente.nombre.trim() || (!sinCorreo && !formCliente.email.trim())) {
@@ -560,6 +640,15 @@ function AltaClienteInner() {
     }
     if (!centro) return;
     setGuardandoCliente(true);
+
+    if (!ignorarDuplicados) {
+      const duplicados = await buscarPosiblesDuplicados();
+      if (duplicados.length > 0) {
+        setPosiblesDuplicados(duplicados);
+        setGuardandoCliente(false);
+        return;
+      }
+    }
 
     try {
       const res = await fetch("/api/crear-cliente", {
@@ -1304,6 +1393,7 @@ function AltaClienteInner() {
             </div>
 
             {errorCliente && <p style={{ color: "#A32D2D", fontSize: 13 }}>{errorCliente}</p>}
+            {avisoMismoCliente && <p style={{ color: "#854F0B", fontSize: 13 }}>{avisoMismoCliente}</p>}
 
             <button
               className={"btn-enviar" + (guardandoCliente ? " sending" : "") + (enviado ? " sent" : "")}
@@ -1345,6 +1435,52 @@ function AltaClienteInner() {
           </>
         )}
       </div>
+
+      {posiblesDuplicados.length > 0 && (
+        <div className="modal-overlay" onClick={() => setPosiblesDuplicados([])}>
+          <div className="celebracion-card" style={{ textAlign: "left", maxWidth: 440 }} onClick={(e) => e.stopPropagation()}>
+            <p className="celebracion-icon" style={{ textAlign: "center" }}>⚠️</p>
+            <p className="celebracion-title" style={{ textAlign: "center" }}>Este cliente podría ya existir</p>
+            <p className="celebracion-sub" style={{ textAlign: "center" }}>
+              Revisa que no esté registrado antes de crear otra cuenta en {centro}.
+            </p>
+            <div style={{ display: "flex", flexDirection: "column", gap: 8, margin: "0 0 12px" }}>
+              {posiblesDuplicados.slice(0, 5).map((d) => (
+                <div key={d.id} style={{ border: "1px solid #eee", borderRadius: 10, padding: "10px 12px" }}>
+                  <p style={{ margin: 0, fontSize: 14, fontWeight: 600, color: "#1a1a1a" }}>
+                    {d.nombre || "Sin nombre"} {d.numero_usuario ? <span style={{ fontFamily: "monospace", color: "#0d1b3e" }}>· {d.numero_usuario}</span> : null}
+                  </p>
+                  <p style={{ margin: "2px 0 0", fontSize: 12, color: "#888" }}>
+                    {d.empresa ? `${d.empresa} · ` : ""}
+                    {d.activo === false ? "Dado de baja" : "Activo"} · Coincide: {d.motivos.join(", ")}
+                  </p>
+                  <button type="button" className="tel-borrar-btn" style={{ color: "#0d1b3e", fontWeight: 600, padding: 0, marginTop: 6 }} onClick={() => usarClienteExistente(d)}>
+                    Es el mismo cliente →
+                  </button>
+                </div>
+              ))}
+            </div>
+            <button
+              className="reservar-btn"
+              style={{ width: "100%" }}
+              onClick={() => {
+                setPosiblesDuplicados([]);
+                registrarCliente(undefined, true);
+              }}
+            >
+              Es otra persona, crear de todos modos
+            </button>
+            <button
+              type="button"
+              className="tel-borrar-btn"
+              style={{ display: "block", margin: "10px auto 0", color: "#888" }}
+              onClick={() => setPosiblesDuplicados([])}
+            >
+              Cancelar
+            </button>
+          </div>
+        </div>
+      )}
 
       {ligadoAExistente && (
         <div className="modal-overlay" onClick={() => setLigadoAExistente(null)}>
