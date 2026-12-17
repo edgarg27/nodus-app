@@ -800,6 +800,7 @@ export default function CobranzaPage() {
                       <thead>
                         <tr>
                           <th>Cliente</th>
+                          <th>Folio</th>
                           {datos.esGlobal && !centro && <th>Centro</th>}
                           <th className="ft-num">Saldo</th>
                           <th className="ft-num">Vencido</th>
@@ -818,18 +819,14 @@ export default function CobranzaPage() {
                               <div className="cb-cliente-sub">
                                 {[f.c.numero_usuario, nombreDe(f.c) !== f.c.nombre ? f.c.nombre : null].filter(Boolean).join(" · ") || correoVisible(f.c.email)}
                               </div>
-                              {f.folios.length > 0 && (
-                                <div className="cb-cliente-sub" style={{ color: "#254b8c" }}>
-                                  {f.folios.length === 1 ? "Factura " : "Facturas "}
-                                  {f.folios.slice(0, 4).join(", ")}
-                                  {f.folios.length > 4 ? ` +${f.folios.length - 4}` : ""}
-                                </div>
-                              )}
                               {f.c.notas && (
                                 <div style={{ fontSize: 12, color: "#6b21a8", background: "#f3e8ff", borderRadius: 6, padding: "2px 8px", marginTop: 4, display: "inline-block", whiteSpace: "pre-wrap" }}>
                                   📝 {f.c.notas}
                                 </div>
                               )}
+                            </td>
+                            <td className="ft-nowrap" style={{ color: f.folios.length > 0 ? "#254b8c" : undefined, fontSize: 13 }}>
+                              {f.folios.length > 0 ? f.folios.slice(0, 4).join(", ") + (f.folios.length > 4 ? ` +${f.folios.length - 4}` : "") : "—"}
                             </td>
                             {datos.esGlobal && !centro && <td className="ft-nowrap">{f.c.centro || "—"}</td>}
                             <td className="ft-num ft-nowrap">
