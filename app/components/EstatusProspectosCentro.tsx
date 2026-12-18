@@ -32,6 +32,8 @@ export default function EstatusProspectosCentro({ esGlobal, centroFijo }: { esGl
   // Filtro de la lista al dar clic en la tabla ("" = todos).
   const [filtroCentro, setFiltroCentro] = useState("");
   const [filtroEstado, setFiltroEstado] = useState("");
+  // Filtro por medio de contacto (Bot, Página web, etc.) para la lista de prospectos.
+  const [filtroMedio, setFiltroMedio] = useState("");
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState("");
   const { desde, hasta } = rango(periodo, hoy, desdeOtro, hastaOtro);
@@ -49,6 +51,7 @@ export default function EstatusProspectosCentro({ esGlobal, centroFijo }: { esGl
           setProspectos(d.prospectos || []);
           setFiltroCentro("");
           setFiltroEstado("");
+          setFiltroMedio("");
         } else setError(d.error || "No se pudo cargar el reporte");
       })
       .catch(() => setError("No se pudo conectar"))
@@ -65,7 +68,17 @@ export default function EstatusProspectosCentro({ esGlobal, centroFijo }: { esGl
     return t;
   }, [filas]);
 
-  const visibles = prospectos.filter((p) => (!filtroCentro || p.centro === filtroCentro) && (!filtroEstado || p.estado === filtroEstado));
+  // Medios presentes en los prospectos cargados, para armar el selector (incluye "Sin medio" y los antiguos).
+  const mediosDisponibles = useMemo(
+    () => Array.from(new Set(prospectos.map((p) => p.medio))).sort((a, b) => a.localeCompare(b, "es")),
+    [prospectos]
+  );
+  const visibles = prospectos.filter(
+    (p) =>
+      (!filtroCentro || p.centro === filtroCentro) &&
+      (!filtroEstado || p.estado === filtroEstado) &&
+      (!filtroMedio || p.medio === filtroMedio)
+  );
   const elegir = (c: string, e: string) => {
     const mismo = filtroCentro === c && filtroEstado === e;
     setFiltroCentro(mismo ? "" : c);
@@ -207,18 +220,29 @@ export default function EstatusProspectosCentro({ esGlobal, centroFijo }: { esGl
                 <p className="pm-titulo" style={{ fontSize: 14 }}>
                   Prospectos ({visibles.length})
                 </p>
-                {textoFiltro && (
-                  <button
-                    type="button"
-                    className="tel-borrar-btn"
-                    onClick={() => {
-                      setFiltroCentro("");
-                      setFiltroEstado("");
-                    }}
-                  >
-                    Solo {textoFiltro} · ver todos
-                  </button>
-                )}
+                <div className="pm-filtros" style={{ margin: 0 }}>
+                  <select value={filtroMedio} onChange={(e) => setFiltroMedio(e.target.value)}>
+                    <option value="">Todos los medios</option>
+                    {mediosDisponibles.map((m) => (
+                      <option key={m} value={m}>
+                        {m}
+                      </option>
+                    ))}
+                  </select>
+                  {(textoFiltro || filtroMedio) && (
+                    <button
+                      type="button"
+                      className="tel-borrar-btn"
+                      onClick={() => {
+                        setFiltroCentro("");
+                        setFiltroEstado("");
+                        setFiltroMedio("");
+                      }}
+                    >
+                      {textoFiltro ? `Solo ${textoFiltro} · ` : ""}ver todos
+                    </button>
+                  )}
+                </div>
               </div>
               <div className="pm-tabla-wrap">
                 <table className="pm-tabla">

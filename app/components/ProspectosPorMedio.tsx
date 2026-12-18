@@ -63,6 +63,11 @@ export default function ProspectosPorMedio({ esGlobal, centroFijo }: { esGlobal:
   const maxProspectos = Math.max(1, ...filas.map((f) => f.prospectos));
 
   const ventasVisibles = medioVentas ? ventas.filter((v) => v.medio === medioVentas) : ventas;
+  // Medios presentes en las ventas, para el selector de la lista "¿Qué se vendió?".
+  const mediosVentas = useMemo(
+    () => Array.from(new Set(ventas.map((v) => v.medio))).sort((a, b) => a.localeCompare(b, "es")),
+    [ventas]
+  );
 
   function exportar() {
     exportarExcelHojas(`prospectos-por-medio-${centro || "todos"}-${desde}-a-${hasta}`.replace(/\s+/g, "_"), {
@@ -208,11 +213,21 @@ export default function ProspectosPorMedio({ esGlobal, centroFijo }: { esGlobal:
             <p className="pm-titulo" style={{ fontSize: 14 }}>
               ¿Qué se vendió y quién lo vendió? ({ventasVisibles.length})
             </p>
-            {medioVentas && (
-              <button type="button" className="tel-borrar-btn" onClick={() => setMedioVentas("")}>
-                Solo {medioVentas} · ver todas
-              </button>
-            )}
+            <div className="pm-filtros" style={{ margin: 0 }}>
+              <select value={medioVentas} onChange={(e) => setMedioVentas(e.target.value)}>
+                <option value="">Todos los medios</option>
+                {mediosVentas.map((m) => (
+                  <option key={m} value={m}>
+                    {m}
+                  </option>
+                ))}
+              </select>
+              {medioVentas && (
+                <button type="button" className="tel-borrar-btn" onClick={() => setMedioVentas("")}>
+                  Ver todas
+                </button>
+              )}
+            </div>
           </div>
           <div className="pm-tabla-wrap">
             <table className="pm-tabla">
