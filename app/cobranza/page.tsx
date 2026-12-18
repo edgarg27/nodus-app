@@ -7,6 +7,7 @@ import { exportarExcel } from "@/lib/exportExcel";
 import { hoyMexicoISO } from "@/lib/fechaMexico";
 import { correoVisible } from "@/lib/correoFicticio";
 import type { Baja, Cargo, ClienteCobranza, Pagado, TipoCargo } from "@/lib/cobranza";
+import FileDropzone from "@/app/soporte/FileDropzone";
 import Link from "next/link";
 
 const CENTROS = ["Bosques", "Punto 45", "San Telmo", "Puerta Bajío Piso 2", "Puerta Bajío Piso 8", "Stadium", "ILEVA"];
@@ -126,7 +127,8 @@ export default function CobranzaPage() {
     seleccion: string[];
     fecha: string;
     forma: string;
-    archivo: File | null;
+    archivos: File[];
+    nota: string;
     guardando: boolean;
     error: string;
   } | null>(null);
@@ -201,6 +203,16 @@ export default function CobranzaPage() {
   }
 
   const clientePorId = useMemo(() => new Map((datos?.clientes || []).map((c) => [c.id, c])), [datos]);
+
+  // Fecha del último pago registrado de cada cliente (de todos sus pagos, sin importar el periodo elegido).
+  const ultimoPagoPorCliente = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const p of datos?.pagados || []) {
+      const previa = m.get(p.userId);
+      if (!previa || p.fecha > previa) m.set(p.userId, p.fecha);
+    }
+    return m;
+  }, [datos]);
 
   const enPeriodo = (iso: string) => (!anio || iso.slice(0, 4) === anio) && (!mes || iso.slice(5, 7) === mes);
   const centroDe = (x: { centro: string | null; userId: string }) => x.centro || clientePorId.get(x.userId)?.centro || null;
@@ -390,7 +402,8 @@ export default function CobranzaPage() {
       fecha: hoy,
       // Su forma habitual (Configuración fiscal) si es de las que se registran aquí.
       forma: ["01", "02", "03", "04", "28"].includes(cliente.forma_pago_habitual || "") ? cliente.forma_pago_habitual! : conComprobante ? "03" : "",
-      archivo: null,
+      archivos: [],
+      nota: "",
       guardando: false,
       error: "",
     });
@@ -405,12 +418,13 @@ export default function CobranzaPage() {
     setPagado({ ...pagado, guardando: true, error: "" });
 
     let comprobanteUrl: string | null = null;
-    if (pagado.archivo) {
-      const ext = (pagado.archivo.name.split(".").pop() || "pdf").toLowerCase();
+    const archivo = pagado.archivos[0];
+    if (archivo) {
+      const ext = (archivo.name.split(".").pop() || "pdf").toLowerCase();
       const ruta = `cobranza/${pagado.cliente.id}-${Date.now()}.${ext}`;
       const { error: errSubida } = await supabase.storage
         .from("comprobantes")
-        .upload(ruta, pagado.archivo, { contentType: pagado.archivo.type, upsert: true });
+        .upload(ruta, archivo, { contentType: archivo.type, upsert: true });
       if (errSubida) return setPagado({ ...pagado, guardando: false, error: "No se pudo subir el comprobante: " + errSubida.message });
       comprobanteUrl = supabase.storage.from("comprobantes").getPublicUrl(ruta).data.publicUrl;
     }
@@ -425,6 +439,7 @@ export default function CobranzaPage() {
           fecha: pagado.fecha,
           formaPago: pagado.forma,
           comprobanteUrl,
+          nota: pagado.nota.trim() || null,
         }),
       });
       const d = await res.json();
@@ -832,6 +847,7 @@ export default function CobranzaPage() {
                           <th className="ft-num">Vencido</th>
                           <th className="ft-num">Días de atraso</th>
                           <th>Fecha límite</th>
+                          <th>Último pago</th>
                           <th>Estado</th>
                           <th>Contactar</th>
                           <th></th>
@@ -865,6 +881,7 @@ export default function CobranzaPage() {
                             <td className="ft-nowrap" style={{ color: f.fechaLimite && f.fechaLimite < hoy ? "#b42323" : undefined }}>
                               {fechaCorta(f.fechaLimite)}
                             </td>
+                            <td className="ft-nowrap">{fechaCorta(ultimoPagoPorCliente.get(f.c.id) || null)}</td>
                             <td>
                               <div className="cb-chips">
                                 <span className={"ft-chip " + ESTADO_INFO[f.estado].clase}>{ESTADO_INFO[f.estado].label}</span>
@@ -1118,9 +1135,26 @@ export default function CobranzaPage() {
                 </select>
               </label>
             </div>
-            <label className="ft-campo">
+            <div className="ft-campo">
               <span>Comprobante (imagen o PDF)</span>
-              <input type="file" accept="image/*,application/pdf" onChange={(e) => setPagado({ ...pagado, archivo: e.target.files?.[0] || null })} />
+              <FileDropzone
+                files={pagado.archivos}
+                onChange={(archivos) => setPagado({ ...pagado, archivos })}
+                maxFiles={1}
+                accept="image/*,application/pdf"
+                etiquetaTipos="PDF o foto"
+                compacto
+              />
+            </div>
+            <label className="ft-campo">
+              <span>Folio o nota (si no hay comprobante)</span>
+              <textarea
+                rows={2}
+                maxLength={300}
+                placeholder="Ej. Folio de transferencia, referencia o cómo identificaron el pago"
+                value={pagado.nota}
+                onChange={(e) => setPagado({ ...pagado, nota: e.target.value })}
+              />
             </label>
             {pagado.error && <p className="cb-error">{pagado.error}</p>}
             <div className="cb-botones">

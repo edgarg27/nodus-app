@@ -29,6 +29,7 @@ export async function POST(req: NextRequest) {
   const fecha: string = typeof b.fecha === "string" && /^\d{4}-\d{2}-\d{2}$/.test(b.fecha) ? b.fecha : "";
   const formaPago: string = FORMAS.includes(b.formaPago) ? b.formaPago : "";
   const comprobanteUrl: string | null = typeof b.comprobanteUrl === "string" && b.comprobanteUrl ? b.comprobanteUrl : null;
+  const nota: string | null = typeof b.nota === "string" && b.nota.trim() ? b.nota.trim().slice(0, 300) : null;
   if (pagoIds.length + facturaIds.length === 0) return NextResponse.json({ error: "Elige qué pagó el cliente" }, { status: 400 });
   if (!fecha) return NextResponse.json({ error: "Elige la fecha del pago" }, { status: 400 });
   if (!formaPago) return NextResponse.json({ error: "Elige la forma de pago" }, { status: 400 });
@@ -36,7 +37,7 @@ export async function POST(req: NextRequest) {
   const admin = createAdminClient();
   const [{ data: pagos }, { data: facturas }] = await Promise.all([
     pagoIds.length ? admin.from("pagos").select("id, user_id, estado, centro, adicional_tipo").in("id", pagoIds) : Promise.resolve({ data: [] as any[] }),
-    facturaIds.length ? admin.from("facturas").select("id, user_id, estado, centro").in("id", facturaIds) : Promise.resolve({ data: [] as any[] }),
+    facturaIds.length ? admin.from("facturas").select("id, user_id, estado, centro, monto, concepto").in("id", facturaIds) : Promise.resolve({ data: [] as any[] }),
   ]);
   if (!ROLES_GLOBALES.includes(yo!.rol)) {
     const todos = [...(pagos || []), ...(facturas || [])];
@@ -48,7 +49,7 @@ export async function POST(req: NextRequest) {
     if (p.estado === "pagado") continue;
     const { error } = await admin
       .from("pagos")
-      .update({ estado: "pagado", fecha_pago: fecha, registrado_por: session.user.id, ...(comprobanteUrl ? { comprobante_url: comprobanteUrl } : {}) })
+      .update({ estado: "pagado", fecha_pago: fecha, registrado_por: session.user.id, ...(comprobanteUrl ? { comprobante_url: comprobanteUrl } : {}), ...(nota ? { notas: nota } : {}) })
       .eq("id", p.id);
     if (error) continue;
     registrados++;
@@ -73,6 +74,22 @@ export async function POST(req: NextRequest) {
     const { error } = await admin.from("facturas").update({ estado: "pagada" }).eq("id", f.id);
     if (error) continue;
     registrados++;
+    // Se deja un registro de pago ligado a la factura, con la fecha, forma, comprobante y nota del cobro,
+    // para que quede en el historial de pagos. Ingresos no lo duplica: ya excluye las facturas pagadas que
+    // tienen un pago ligado (ver app/api/ingresos/movimientos/route.ts).
+    await admin.from("pagos").insert({
+      factura_id: f.id,
+      user_id: f.user_id,
+      concepto: f.concepto || "Pago",
+      monto: f.monto,
+      estado: "pagado",
+      fecha_pago: fecha,
+      forma_pago: formaPago,
+      centro: f.centro,
+      registrado_por: session.user.id,
+      ...(comprobanteUrl ? { comprobante_url: comprobanteUrl } : {}),
+      ...(nota ? { notas: nota } : {}),
+    });
     await registrarBitacora(admin, {
       actorId: session.user.id,
       accion: "factura_pagada",
@@ -82,6 +99,7 @@ export async function POST(req: NextRequest) {
       centro: f.centro,
       detalle: `Forma de pago ${formaPago}`,
     });
+    if (f.user_id) await admin.from("profiles").update({ suspendido: false }).eq("id", f.user_id);
   }
   return NextResponse.json({ ok: true, registrados });
 }
