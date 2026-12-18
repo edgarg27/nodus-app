@@ -532,6 +532,30 @@ export default function CobranzaPage() {
     cargar();
   }
 
+  // ---------- Facturación anual (no marca "falta factura"; su CFDI es anual, aparte) ----------
+  async function cambiarFacturacionAnual(c: ClienteCobranza) {
+    setMenu(null);
+    const anual = !c.facturacion_anual;
+    const nombre = nombreDe(c);
+    if (
+      !confirm(
+        anual
+          ? `¿Marcar a ${nombre} como facturación anual? Dejará de salir como "falta factura" (su CFDI se hace una vez al año), pero seguirá apareciendo para cobrarle.`
+          : `¿Quitar la facturación anual de ${nombre}? Volverá a salir "falta factura" en los cargos sin CFDI.`
+      )
+    )
+      return;
+    const res = await fetch("/api/cobranza/facturacion-anual", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userId: c.id, anual }),
+    });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) return setAviso(d.error || "No se pudo actualizar");
+    setAviso(anual ? `${nombre} marcado como facturación anual` : `Se quitó la facturación anual de ${nombre}`);
+    cargar();
+  }
+
   // ---------- Recordatorios ----------
   function abrirRecordatorio(userIds?: string[]) {
     setMenu(null);
@@ -911,6 +935,11 @@ export default function CobranzaPage() {
                                       Comprobante por revisar
                                     </span>
                                   ))}
+                                {f.c.facturacion_anual && (
+                                  <span className="ft-chip" style={{ background: "#e8f0fb", color: "#254b8c" }}>
+                                    Factura anual
+                                  </span>
+                                )}
                                 {f.c.suspendido && f.c.activo && <span className="ft-chip ft-chip-roja">Suspendido</span>}
                                 {f.baja && <span className="ft-chip ft-chip-gris">Baja</span>}
                               </div>
@@ -1066,6 +1095,9 @@ export default function CobranzaPage() {
             </button>
             <button type="button" disabled={!puedeRegistrar} onClick={() => cambiarSuspension(menuFila.c, nombreDe(menuFila.c))}>
               {menuFila.c.suspendido ? "Reactivar servicios" : "Suspender servicios"}
+            </button>
+            <button type="button" disabled={!puedeRegistrar} onClick={() => cambiarFacturacionAnual(menuFila.c)}>
+              {menuFila.c.facturacion_anual ? "Quitar facturación anual" : "Marcar facturación anual"}
             </button>
           </div>
         </>

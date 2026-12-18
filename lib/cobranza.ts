@@ -23,6 +23,8 @@ export type ClienteCobranza = {
   nombre_fiscal: string | null;
   forma_pago_habitual?: string | null;
   notas?: string | null;
+  // Se le factura una vez al año (no mes a mes): sus cargos no se marcan "falta factura".
+  facturacion_anual?: boolean;
 };
 
 export type Cargo = {
@@ -89,6 +91,12 @@ export async function cargarCobranza(admin: Admin, opts: { centro: string | null
   const facturaPorId = new Map(facturas.map((f) => [f.id, f]));
   const facturasConPagos = new Set(pagos.map((p) => p.factura_id).filter(Boolean));
 
+  // Clientes de facturación anual: su CFDI se emite una vez al año, aparte, así que sus cargos NO son
+  // "falta factura" (se tratan como ya facturados para Cobranza). La columna puede no existir todavía
+  // (migracion_facturacion_anual.sql): si la consulta falla, el data llega null y nadie queda como anual.
+  const anuales = await enTrozos<any>(ids, (t) => admin.from("profiles").select("id").eq("facturacion_anual", true).in("id", t));
+  const anualIds = new Set(anuales.map((a) => a.id));
+
   const cargos: Cargo[] = [];
   const pagados: Pagado[] = [];
   for (const p of pagos) {
@@ -113,8 +121,8 @@ export async function cargarCobranza(admin: Admin, opts: { centro: string | null
       folio: f?.folio || null,
       folioFiscal: f && f.serie ? f.serie + "-" + (f.folio_fiscal || "") : null,
       centro: p.centro || null,
-      // Facturado solo si su estado de cuenta ya se timbró (tiene CFDI).
-      facturado: !!(f && f.uuid_cfdi),
+      // Facturado si su estado de cuenta ya se timbró (CFDI) o si el cliente es de facturación anual.
+      facturado: !!(f && f.uuid_cfdi) || anualIds.has(p.user_id),
     });
   }
   for (const f of facturas) {
@@ -133,7 +141,7 @@ export async function cargarCobranza(admin: Admin, opts: { centro: string | null
       folio: f.folio,
       folioFiscal: f.serie ? f.serie + "-" + (f.folio_fiscal || "") : null,
       centro: f.centro || null,
-      facturado: !!f.uuid_cfdi,
+      facturado: !!f.uuid_cfdi || anualIds.has(f.user_id),
     });
   }
 
@@ -158,7 +166,9 @@ export async function cargarCobranza(admin: Admin, opts: { centro: string | null
   // solo renta por hora / sala de juntas (sin contrato) y no debe nada NO entra: no hay qué cobrarle.
   const conCargo = new Set(cargos.map((c) => c.userId));
   const bajaConAdeudo = new Set(bajas.map((b) => b.userId));
-  const clientes = todos.filter((c) => conContrato.has(c.id) || conCargo.has(c.id) || bajaConAdeudo.has(c.id));
+  const clientes = todos
+    .filter((c) => conContrato.has(c.id) || conCargo.has(c.id) || bajaConAdeudo.has(c.id))
+    .map((c) => ({ ...c, facturacion_anual: anualIds.has(c.id) }));
   return { clientes, cargos, pagados, bajas };
 }
 
