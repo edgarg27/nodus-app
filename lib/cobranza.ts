@@ -147,14 +147,18 @@ export async function cargarCobranza(admin: Admin, opts: { centro: string | null
     montoAdeudado: Number(ct.monto_adeudado) || 0,
   }));
 
-  // Clientes: los activos, más los inactivos que de verdad deben algo cobrable:
-  // una baja marcada CON adeudo (contrato inactivo_debe) o un cargo YA timbrado
-  // (CFDI) sin pagar. Una baja SIN adeudo con un cargo viejo sin timbrar ya no
-  // aparece: al dar de baja esos cargos se cancelan (ver /api/dar-baja-cliente),
-  // y los que quedaron de antes simplemente dejan de mostrarse.
+  // Clientes con contrato vigente: son los que se cobran mes a mes.
+  const contratosVigentes = await enTrozos<any>(ids, (t) =>
+    admin.from("contratos").select("user_id").eq("estatus", "vigente").in("user_id", t)
+  );
+  const conContrato = new Set(contratosVigentes.map((c) => c.user_id));
+
+  // Clientes que entran a Cobranza: los que tienen contrato vigente (se cobran mes a mes),
+  // los que deben algo (cualquier cargo pendiente) y las bajas con adeudo. Un cliente activo que
+  // solo renta por hora / sala de juntas (sin contrato) y no debe nada NO entra: no hay qué cobrarle.
+  const conCargo = new Set(cargos.map((c) => c.userId));
   const bajaConAdeudo = new Set(bajas.map((b) => b.userId));
-  const conCargoTimbrado = new Set(cargos.filter((c) => c.facturado).map((c) => c.userId));
-  const clientes = todos.filter((c) => c.activo || bajaConAdeudo.has(c.id) || conCargoTimbrado.has(c.id));
+  const clientes = todos.filter((c) => conContrato.has(c.id) || conCargo.has(c.id) || bajaConAdeudo.has(c.id));
   return { clientes, cargos, pagados, bajas };
 }
 
