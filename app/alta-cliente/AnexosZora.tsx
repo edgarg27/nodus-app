@@ -39,7 +39,7 @@ export type ContratoZora = {
   // Horas Cowork del contrato (p. ej. el paquete de 30 horas).
   horas_bolsa: string;
   oficina_id: string;
-  // Vacío con oficina: sale de la oficina. Sin oficina (oficina virtual…) se elige.
+  // Obligatorio. Todos llevan espacio (oficina o lugar) salvo la oficina virtual.
   tipo_servicio: string;
   archivo: File | null;
 };
@@ -82,6 +82,15 @@ const FORMAS_PAGO = [
 const nuevaClave = () => Math.random().toString(36).slice(2, 10);
 const moneda = (n: number) => "$" + n.toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
+// Tipo de servicio que corresponde a cada tipo de oficina (igual que tipo_servicio_de_oficina en la base).
+export function tipoServicioDeOficina(tipo: string | null | undefined): string {
+  const t = (tipo || "").trim().toLowerCase();
+  if (t === "oficina privada") return "oficina_privada";
+  if (t === "coworking") return "coworking";
+  if (t === "working desk") return "working_desk";
+  return "";
+}
+
 export function hayAnexos(a: Anexos) {
   return a.pagos.length > 0 || a.facturas.length > 0;
 }
@@ -93,6 +102,9 @@ export function validarAnexos(a: Anexos, conContrato: boolean): string | null {
     if (!c.fecha_inicio || !c.fecha_vencimiento) return "El contrato necesita fecha de inicio y de vencimiento.";
     if (c.fecha_vencimiento < c.fecha_inicio) return "La fecha de vencimiento del contrato es antes del inicio.";
     if (!(Number(c.renta_mensual) > 0)) return "El contrato necesita la renta mensual.";
+    // Sin espacio el contrato queda "flotando" y la oficina sigue saliendo disponible en el mapa y en Cotizar.
+    if (!c.tipo_servicio) return "Elige el tipo de servicio del contrato.";
+    if (c.tipo_servicio !== "oficina_virtual" && !c.oficina_id) return "Elige la oficina o el lugar del contrato.";
   }
   for (const p of a.pagos) {
     if (!p.concepto.trim() || !(Number(p.monto) > 0) || !p.fecha) return "A cada pago le falta concepto, monto o fecha.";
@@ -252,26 +264,49 @@ export default function AnexosZora({
                 <input placeholder="Ej. C-A-0123" value={c.folio} onChange={(e) => setContrato({ folio: e.target.value })} />
               </div>
               <div>
-                <p className="sub-label">Oficina (opcional)</p>
-                <select value={c.oficina_id} onChange={(e) => setContrato({ oficina_id: e.target.value })} style={estiloInput}>
-                  <option value="">Sin oficina (coworking, virtual…)</option>
-                  {oficinas.map((o) => (
-                    <option key={o.id} value={o.id} disabled={o.estado === "ocupada"}>
-                      {o.numero || "Oficina"} {o.tipo ? `· ${o.tipo}` : ""} {o.estado === "ocupada" ? "· ocupada" : ""}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
                 <p className="sub-label">Tipo de servicio</p>
-                <select value={c.tipo_servicio} onChange={(e) => setContrato({ tipo_servicio: e.target.value })} style={estiloInput}>
-                  <option value="">{c.oficina_id ? "El de la oficina" : "Elige el tipo"}</option>
+                <select
+                  value={c.tipo_servicio}
+                  onChange={(e) => {
+                    const tipo = e.target.value;
+                    const actual = oficinas.find((o) => o.id === c.oficina_id);
+                    // Si la oficina elegida ya no es de ese tipo, se quita.
+                    const sigue = actual && tipo !== "oficina_virtual" && tipoServicioDeOficina(actual.tipo) === tipo;
+                    setContrato({ tipo_servicio: tipo, oficina_id: sigue ? c.oficina_id : "" });
+                  }}
+                  style={estiloInput}
+                >
+                  <option value="">Elige el tipo</option>
                   {TIPOS_SERVICIO.map((t) => (
                     <option key={t.clave} value={t.clave}>
                       {t.etiqueta}
                     </option>
                   ))}
                 </select>
+              </div>
+              <div>
+                <p className="sub-label">Oficina o lugar</p>
+                {c.tipo_servicio === "oficina_virtual" ? (
+                  <select disabled value="" style={estiloInput}>
+                    <option value="">No lleva espacio (oficina virtual)</option>
+                  </select>
+                ) : (
+                  <select
+                    value={c.oficina_id}
+                    onChange={(e) => setContrato({ oficina_id: e.target.value })}
+                    disabled={!c.tipo_servicio}
+                    style={estiloInput}
+                  >
+                    <option value="">{c.tipo_servicio ? "Elige el espacio" : "Primero elige el tipo de servicio"}</option>
+                    {oficinas
+                      .filter((o) => tipoServicioDeOficina(o.tipo) === c.tipo_servicio)
+                      .map((o) => (
+                        <option key={o.id} value={o.id} disabled={o.estado === "ocupada"}>
+                          {o.numero || "Oficina"} {o.tipo ? `· ${o.tipo}` : ""} {o.estado === "ocupada" ? "· ocupada" : ""}
+                        </option>
+                      ))}
+                  </select>
+                )}
               </div>
               <div>
                 <p className="sub-label">Fecha de inicio</p>
