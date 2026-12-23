@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import { pedirLinkFirmado } from "@/lib/storage";
 import type { Contrato } from "./page";
 import FileDropzone from "@/app/soporte/FileDropzone";
-import { conIva, quitarIva, sinIva, totalDesdeSubtotal } from "@/lib/adicionales";
+import { conIva, llevaIva, quitarIva, sinIva, totalDesdeSubtotal } from "@/lib/adicionales";
 import { TIPOS_SERVICIO, esTipoServicio, etiquetaTipoServicio } from "@/lib/tipoServicio";
 import PasosContrato from "./PasosContrato";
 
@@ -960,7 +960,8 @@ export default function ContratoModal({
                 <p style={{ margin: 0, fontSize: 13, fontWeight: 600, color: "#1a1a1a" }}>{a.concepto}</p>
                 {a.descripcion && <p style={{ margin: 0, fontSize: 11, color: "#888" }}>{a.descripcion}</p>}
               </div>
-              <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+              <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 2 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
                 <span style={{ fontSize: 11, color: "#888" }}>$</span>
                 <input
                   type="number"
@@ -1007,6 +1008,8 @@ export default function ContratoModal({
                   }}
                   style={{ width: 50, border: "1px solid #eee", borderRadius: 8, padding: "6px 8px", fontSize: 12 }}
                 />
+                </div>
+                {llevaIva(a.concepto) && <span style={{ fontSize: 10, color: "#888" }}>IVA incluido</span>}
               </div>
               <p style={{ margin: 0, fontSize: 13, fontWeight: 700, color: "#0d1b3e", minWidth: 70, textAlign: "right" }}>
                 ${conIva(a.concepto, a.monto).toLocaleString("es-MX")}
