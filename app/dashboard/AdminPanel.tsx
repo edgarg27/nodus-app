@@ -1490,11 +1490,6 @@ export default function AdminPanel({
                 <img src="/icons/nuevo-cliente.png" alt="" className="modulo-icon icon-img-32" />
                 <span className="modulo-name">Nuevo cliente</span>
               </Link>
-              <Link className="modulo-card" href="/experiencia-cliente">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/icons/calendario-eventos.png" alt="" className="modulo-icon icon-img-32" />
-                <span className="modulo-name">Calendario de Eventos</span>
-              </Link>
             </div>
             <p className="panel-section-label" style={{ marginTop: 16 }}>
               Operación del centro
@@ -1529,6 +1524,11 @@ export default function AdminPanel({
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src="/icons/documentacion-centro.png" alt="" className="modulo-icon icon-img-32" />
                 <span className="modulo-name">Documentación del centro</span>
+              </Link>
+              <Link className="modulo-card" href="/experiencia-cliente">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/icons/calendario-eventos.png" alt="" className="modulo-icon icon-img-32" />
+                <span className="modulo-name">Calendario de Eventos</span>
               </Link>
             </div>
           </div>
