@@ -58,6 +58,7 @@ export default function ContratoModal({
   onClose: onCloseProp,
   onGuardado,
   onRefrescar,
+  esVentas = false,
 }: {
   contrato: Contrato;
   onClose: () => void;
@@ -66,6 +67,8 @@ export default function ContratoModal({
   // al aprobar el contrato de un cliente que ya tenía cuenta, para poder
   // mostrar la pantalla de éxito aquí mismo antes de cerrar (ver aprobar()).
   onRefrescar: () => void;
+  // La asesora de ventas lleva su propio contrato completo: solo cambian los textos de los pasos.
+  esVentas?: boolean;
 }) {
   const supabase = createClient();
   const router = useRouter();
@@ -625,7 +628,7 @@ export default function ContratoModal({
         )}
 
         {estatus === "pre_aprobado" && (
-          <PasosContrato contrato={contrato} onCambio={onRefrescar} onFirmadoCambio={setFirmadoUrl}>
+          <PasosContrato contrato={contrato} onCambio={onRefrescar} onFirmadoCambio={setFirmadoUrl} esVentas={esVentas}>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
               <button className="btn-aceptar" onClick={aprobar} disabled={procesandoAprobacion || !puedeAprobar}>
                 ✓ Aprobar contrato

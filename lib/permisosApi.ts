@@ -44,9 +44,10 @@ const ROLES_POR_ACCION: Record<AccionApi, string[]> = {
   facturaCancelar: ["admin", "gerente", "cobranza"],
   // Emitir (timbrar) la factura de un cobro pendiente, a pago diferido (Facturas).
   facturaEmitir: ["admin", "gerente", "cobranza"],
-  cotizacionAceptar: ["admin", "gerente", "gerente_ventas", "ejecutiva_ventas"],
-  cotizarPptx: ["admin", "gerente", "sistemas", "operaciones", "gerente_ventas", "ejecutiva_ventas"],
-  crearCliente: ["admin", "gerente", "sistemas", "gerente_ventas"],
+  // Ventas: solo las cotizaciones que ella hizo (se comprueba en la ruta).
+  cotizacionAceptar: ["admin", "gerente", "ventas", "gerente_ventas", "ejecutiva_ventas"],
+  cotizarPptx: ["admin", "gerente", "sistemas", "operaciones", "ventas", "gerente_ventas", "ejecutiva_ventas"],
+  crearCliente: ["admin", "gerente", "sistemas", "ventas", "gerente_ventas"],
   reenviarInvitacion: ["admin", "gerente", "sistemas", "gerente_ventas"],
   darBajaCliente: ["admin", "gerente", "sistemas", "gerente_ventas"],
   // Botón "generar facturas ahora" de Cobranza (el cron real entra con CRON_SECRET).

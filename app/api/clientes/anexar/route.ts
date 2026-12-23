@@ -34,7 +34,8 @@ export async function POST(req: NextRequest) {
   } = await supabase.auth.getSession();
   if (!session) return NextResponse.json({ error: "No autenticado" }, { status: 401 });
   const { data: yo } = await supabase.from("profiles").select("rol, centro").eq("id", session.user.id).single();
-  if (!rolPuede(yo?.rol, "crearCliente")) return NextResponse.json({ error: "No autorizado" }, { status: 403 });
+  // Ventas da de alta clientes, pero no migra historial de ZORA (contratos vigentes, pagos y facturas).
+  if (!rolPuede(yo?.rol, "crearCliente") || yo?.rol === "ventas") return NextResponse.json({ error: "No autorizado" }, { status: 403 });
 
   const b = await req.json().catch(() => ({}));
   const userId = typeof b.userId === "string" ? b.userId : "";

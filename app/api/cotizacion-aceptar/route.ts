@@ -47,6 +47,10 @@ export async function POST(req: NextRequest) {
   if (centrosRol && !centrosRol.includes(cotizacion.centro)) {
     return NextResponse.json({ error: "Solo puedes aceptar cotizaciones de tus centros" }, { status: 403 });
   }
+  // Asesora de ventas: solo acepta las cotizaciones que ella hizo.
+  if (miProfile?.rol === "ventas" && cotizacion.registrado_por !== session.user.id) {
+    return NextResponse.json({ error: "Solo puedes aceptar las cotizaciones que tú hiciste" }, { status: 403 });
+  }
   if (cotizacion.estatus === "aceptada") {
     return NextResponse.json({ error: "Esta cotización ya fue aceptada" }, { status: 400 });
   }

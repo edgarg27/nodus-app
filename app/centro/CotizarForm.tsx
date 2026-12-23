@@ -1255,7 +1255,7 @@ export default function CotizarForm({
   // navega a /dashboard al terminar (para ver la oficina ya ocupada), pero
   // antes se quedaba sin avisar nada — ahora se muestra la misma pantalla
   // de "¡Listo!" hasta que el staff le da clic a "Ir al dashboard".
-  const [espacioResultado, setEspacioResultado] = useState<{ mensaje: string } | null>(null);
+  const [espacioResultado, setEspacioResultado] = useState<{ mensaje: string; aviso?: string } | null>(null);
 
   function continuarDespuesDeEspacio() {
     onRegistrado();
@@ -1972,6 +1972,7 @@ export default function CotizarForm({
     // lib/cotizacionEspacioPptx.ts), se genera solo y se manda a
     // /cotizaciones. No bloquea nada si falla o si el tipo todavía no
     // tiene plantilla.
+    let avisoArchivo = "";
     const tipoNormalizado = tipoEspacio.trim().toLowerCase();
     console.log("[cotizar-espacio-pptx] tipoEspacio:", JSON.stringify(tipoEspacio), "-> normalizado:", JSON.stringify(tipoNormalizado));
     if (tipoNormalizado === "coworking" || tipoNormalizado === "oficina privada" || tipoNormalizado === "working desk") {
@@ -2036,11 +2037,13 @@ export default function CotizarForm({
         const dataEspacio = await respEspacio.json().catch(() => ({}));
         if (!respEspacio.ok) {
           console.error("[cotizar-espacio-pptx] Error del servidor:", respEspacio.status, dataEspacio);
+          avisoArchivo = dataEspacio?.error || "error del servidor";
         } else {
           console.log("[cotizar-espacio-pptx] OK:", dataEspacio);
         }
       } catch (e) {
         console.error("[cotizar-espacio-pptx] Excepción en el navegador:", e);
+        avisoArchivo = "sin conexión";
       }
     } else {
       console.log("[cotizar-espacio-pptx] No coincide con Coworking/Oficina Privada, se omite.");
@@ -2052,6 +2055,10 @@ export default function CotizarForm({
     const nombreParaExito = cliente ? etiquetaCliente(cliente) : nombreContesta.trim() || "Prospecto sin nombre";
     setEspacioResultado({
       mensaje: `Cotización registrada para ${nombreParaExito} · ${nombreEspacio}.`,
+      // Sin el archivo no aparece en /cotizaciones: hay que decirlo, si no se vuelve a cotizar y se duplica.
+      aviso: avisoArchivo
+        ? `La venta y el contrato sí se guardaron, pero no se generó el archivo (${avisoArchivo}), así que no aparecerá en Cotizaciones. No la vuelvas a hacer, porque se duplicaría: avisa a sistemas.`
+        : undefined,
     });
     // Antes navegaba sola a los 2.2s — ahora se queda visible hasta que el
     // staff le dé clic al botón, para no perderse la pantalla si tardó en
@@ -2140,8 +2147,13 @@ export default function CotizarForm({
               <polyline points="20 6 9 17 4 12"></polyline>
             </svg>
           </div>
-          <p className="invitado-exito-titulo">¡Se agregó con éxito!</p>
+          <p className="invitado-exito-titulo">{espacioResultado.aviso ? "Se guardó, pero falta el archivo" : "¡Se agregó con éxito!"}</p>
           <p className="invitado-exito-mensaje">{espacioResultado.mensaje}</p>
+          {espacioResultado.aviso && (
+            <p className="invitado-exito-mensaje" role="alert" style={{ color: "#A32D2D", fontWeight: 600 }}>
+              {espacioResultado.aviso}
+            </p>
+          )}
           <button className="invitado-exito-btn" onClick={continuarDespuesDeEspacio}>
             Ir al dashboard
           </button>

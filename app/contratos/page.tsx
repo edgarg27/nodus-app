@@ -668,7 +668,7 @@ export default function ContratosPage() {
           ← Regresar
         </Link>
         <p className="rep-title">Contratos</p>
-        <p className="rep-sub">{centro || "Selecciona un centro"}</p>
+        {miRol !== "ventas" && <p className="rep-sub">{centro || "Selecciona un centro"}</p>}
         {centrosDisponibles.length > 1 && (
           <div className="centro-selector">
             <select value={centro || ""} onChange={(e) => setCentro(e.target.value)}>
@@ -684,8 +684,8 @@ export default function ContratosPage() {
 
       <div className="rep-content">
         {miRol === "ventas" ? (
-          // Ventas no administra contratos: ve los que le mandan a firma.
-          <ContratosVentas />
+          // Ventas: lleva los contratos de sus propias cotizaciones y firma los que le manda la administradora.
+          <ContratosVentas contratoIdInicial={contratoIdDesdeUrl} />
         ) : !centro ? (
           <div className="empty-card">Tu cuenta no tiene un centro asignado</div>
         ) : loading ? (

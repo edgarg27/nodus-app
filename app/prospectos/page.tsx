@@ -56,11 +56,24 @@ const MESES = [
   "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre",
 ];
 
+const FORM_EDITAR_VACIO = {
+  nombre: "",
+  telefono: "",
+  email: "",
+  interes: "",
+  empresa: "",
+  rfc: "",
+  medio: "",
+  centro: "",
+  notas: "",
+};
+
 export default function ProspectosPage() {
   const supabase = createClient();
   const [loading, setLoading] = useState(true);
   const [miRol, setMiRol] = useState("");
   const [miNombre, setMiNombre] = useState("");
+  const [miId, setMiId] = useState("");
   const [centro, setCentro] = useState<string | null>(null);
   const [centrosDisponibles, setCentrosDisponibles] = useState<string[]>([]);
   // Centros en los que trabaja quien no es global ni de un solo centro: los de su rol
@@ -88,6 +101,11 @@ export default function ProspectosPage() {
   const [prospectoPerdiendo, setProspectoPerdiendo] = useState<Prospecto | null>(null);
   const [confirmandoBorrarId, setConfirmandoBorrarId] = useState<string | null>(null);
   const [comentarioPerdido, setComentarioPerdido] = useState("");
+  // Corregir los datos de un prospecto: solo la asesora de ventas y solo los que ella registró.
+  const [editando, setEditando] = useState<Prospecto | null>(null);
+  const [formEditar, setFormEditar] = useState(FORM_EDITAR_VACIO);
+  const [guardandoEdicion, setGuardandoEdicion] = useState(false);
+  const [errorEdicion, setErrorEdicion] = useState("");
   const [avisoExito, setAvisoExito] = useState(false);
   const [nombreRegistrado, setNombreRegistrado] = useState("");
   const [actividadesPorProspecto, setActividadesPorProspecto] = useState<Record<string, ActividadProspecto[]>>({});
@@ -117,6 +135,7 @@ export default function ProspectosPage() {
     } = await supabase.auth.getSession();
     const user = session?.user;
     if (!user) return;
+    setMiId(user.id);
     const { data: profile } = await supabase.from("profiles").select("rol, centro, nombre").eq("id", user.id).single();
     const rol = profile?.rol || "";
     setMiRol(rol);
@@ -270,6 +289,64 @@ export default function ProspectosPage() {
     );
     setProspectoPerdiendo(null);
     setComentarioPerdido("");
+  }
+
+  // La base también lo exige (ver migracion_ventas_edita_sus_prospectos.sql).
+  function puedeEditar(p: Prospecto) {
+    return miRol === "ventas" && !!miId && p.registrado_por === miId && p.estado !== "convertido";
+  }
+
+  function abrirEdicion(p: Prospecto) {
+    setErrorEdicion("");
+    setFormEditar({
+      nombre: p.nombre || "",
+      telefono: p.telefono || "",
+      email: p.email || "",
+      interes: p.interes || "",
+      empresa: p.empresa || "",
+      rfc: p.rfc || "",
+      medio: p.medio || "",
+      centro: p.centro || "",
+      notas: p.notas || "",
+    });
+    setEditando(p);
+  }
+
+  async function guardarEdicion(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editando || guardandoEdicion) return;
+    if (!formEditar.nombre.trim() || !formEditar.centro) {
+      setErrorEdicion("El nombre y el centro son obligatorios.");
+      return;
+    }
+    const cambios = {
+      nombre: formEditar.nombre.trim(),
+      telefono: formEditar.telefono.trim() || null,
+      email: formEditar.email.trim() || null,
+      interes: formEditar.interes.trim() || null,
+      empresa: formEditar.empresa.trim() || null,
+      rfc: formEditar.rfc.trim() || null,
+      medio: formEditar.medio || null,
+      centro: formEditar.centro,
+      notas: formEditar.notas.trim() || null,
+    };
+    setGuardandoEdicion(true);
+    setErrorEdicion("");
+    // Con .select() se sabe si de verdad se guardó: si los permisos no lo dejan, regresa cero filas sin error.
+    const { data, error } = await supabase
+      .from("prospectos")
+      .update(cambios)
+      .eq("id", editando.id)
+      .eq("registrado_por", miId)
+      .select("id");
+    setGuardandoEdicion(false);
+    if (error || !data || data.length === 0) {
+      setErrorEdicion("No se pudieron guardar los cambios. Lo que escribiste sigue aquí; intenta de nuevo.");
+      return;
+    }
+    const id = editando.id;
+    setProspectos((prev) => prev.map((p) => (p.id === id ? { ...p, ...cambios } : p)));
+    setEditando(null);
   }
 
   // Mismo cambio que hace el select de estado, sin pasar por "perdido".
@@ -452,7 +529,8 @@ export default function ProspectosPage() {
           ← Regresar
         </Link>
         <p className="rep-title">Prospectos</p>
-        <p className="rep-sub">{misCentros ? misCentros.join(" · ") : centro || "Todos los centros"}</p>
+        {/* Quien trabaja en varios centros no lleva subtítulo: la lista completa estorba. */}
+        {!misCentros && <p className="rep-sub">{centro || "Todos los centros"}</p>}
       </div>
 
       <div className="rep-content">
@@ -740,6 +818,11 @@ export default function ProspectosPage() {
                               </button>
                               </>
                               )}
+                              {!soloConsulta && puedeEditar(p) && (
+                                <button className="seg-btn-tarjeta" onClick={() => abrirEdicion(p)}>
+                                  ✏️ Editar
+                                </button>
+                              )}
                               {!soloConsulta && (
                               <a
                                 className="tel-borrar-btn"
@@ -793,6 +876,88 @@ export default function ProspectosPage() {
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* No se cierra al tocar fuera, para no perder lo que se estaba escribiendo. */}
+      {editando && (
+        <div className="modal-overlay">
+          <form className="modal-card" onSubmit={guardarEdicion}>
+            <p className="modal-nombre">Editar prospecto</p>
+            <div className="tel-form-grid">
+              <label className="sub-label">
+                Nombre
+                <input value={formEditar.nombre} onChange={(e) => setFormEditar({ ...formEditar, nombre: e.target.value })} />
+              </label>
+              <label className="sub-label">
+                Teléfono
+                <input type="tel" value={formEditar.telefono} onChange={(e) => setFormEditar({ ...formEditar, telefono: e.target.value })} />
+              </label>
+              <label className="sub-label">
+                Correo
+                <input value={formEditar.email} onChange={(e) => setFormEditar({ ...formEditar, email: e.target.value })} />
+              </label>
+              <label className="sub-label">
+                Interés
+                <input value={formEditar.interes} onChange={(e) => setFormEditar({ ...formEditar, interes: e.target.value })} />
+              </label>
+              <label className="sub-label">
+                Empresa
+                <input value={formEditar.empresa} onChange={(e) => setFormEditar({ ...formEditar, empresa: e.target.value })} />
+              </label>
+              <label className="sub-label">
+                RFC
+                <input value={formEditar.rfc} onChange={(e) => setFormEditar({ ...formEditar, rfc: e.target.value })} />
+              </label>
+              <label className="sub-label">
+                Medio de contacto
+                <select value={formEditar.medio} onChange={(e) => setFormEditar({ ...formEditar, medio: e.target.value })}>
+                  <option value="">Sin especificar</option>
+                  {/* Si trae un medio que ya no está en la lista, se conserva. */}
+                  {(formEditar.medio && !MEDIOS_PROSPECTO.some((m) => m === formEditar.medio)
+                    ? [formEditar.medio, ...MEDIOS_PROSPECTO]
+                    : MEDIOS_PROSPECTO
+                  ).map((m) => (
+                    <option key={m} value={m}>
+                      {m}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="sub-label">
+                Centro de interés
+                <select value={formEditar.centro} onChange={(e) => setFormEditar({ ...formEditar, centro: e.target.value })}>
+                  {(misCentros || [formEditar.centro]).map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <label className="sub-label">
+              Notas
+              <textarea
+                className="modal-textarea"
+                style={{ width: "100%", boxSizing: "border-box" }}
+                value={formEditar.notas}
+                onChange={(e) => setFormEditar({ ...formEditar, notas: e.target.value })}
+              />
+            </label>
+            {errorEdicion && (
+              <p className="sub-label" role="alert" style={{ color: "#A32D2D" }}>
+                {errorEdicion}
+              </p>
+            )}
+            <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
+              <button type="button" className="tel-borrar-btn" disabled={guardandoEdicion} onClick={() => setEditando(null)}>
+                Cancelar
+              </button>
+              <button type="submit" className="btn-aceptar" disabled={guardandoEdicion}>
+                {guardandoEdicion ? "Guardando..." : "Guardar cambios"}
+              </button>
+            </div>
+          </form>
         </div>
       )}
 

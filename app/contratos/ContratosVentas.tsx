@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { pedirLinkFirmado } from "@/lib/storage";
 import FileDropzone from "@/app/soporte/FileDropzone";
+import ContratoModal from "./ContratoModal";
+import type { Contrato } from "./page";
 
 type ContratoVentas = {
   id: string;
@@ -28,16 +30,21 @@ const COLUMNAS =
 
 const fecha = (iso: string) => new Date(iso).toLocaleDateString("es-MX", { day: "2-digit", month: "short", year: "numeric" });
 
-// Lo que ve el rol Ventas al entrar a Contratos: la última versión que subió la
+// Lo que ve el rol Ventas al entrar a Contratos. Primero, los contratos de las
+// cotizaciones que ella hizo: los llena y los lleva por pasos igual que la
+// administradora, hasta aprobarlos y dar de alta al cliente. Después, la última versión que subió la
 // administradora de cada contrato que le mandó a firma. La firma en sí la hace
 // ella por su cuenta en Cincel; cuando tiene la versión firmada por ambas
 // partes, la sube aquí (o llega al correo de la administradora y la sube ella).
-export default function ContratosVentas() {
+export default function ContratosVentas({ contratoIdInicial = null }: { contratoIdInicial?: string | null }) {
   const supabase = createClient();
   const [contratos, setContratos] = useState<ContratoVentas[]>([]);
   const [nombres, setNombres] = useState<Record<string, string>>({});
   const [ultimaVersion, setUltimaVersion] = useState<Record<string, UltimaVersion>>({});
   const [archivos, setArchivos] = useState<Record<string, File[]>>({});
+  const [mios, setMios] = useState<Contrato[]>([]);
+  const [abierto, setAbierto] = useState<Contrato | null>(null);
+  const abrioInicial = useRef(false);
   const [cargando, setCargando] = useState(true);
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [abriendo, setAbriendo] = useState<string | null>(null);
@@ -48,7 +55,62 @@ export default function ContratosVentas() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Contratos en proceso que salieron de sus propias cotizaciones.
+  async function cargarMios(): Promise<Contrato[]> {
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+    const { data: pendientes } = await supabase
+      .from("contratos")
+      .select("*")
+      // También los ya aprobados que se quedaron sin dar de alta al cliente.
+      .or("estatus.eq.pre_aprobado,and(estatus.eq.vigente,user_id.is.null)")
+      .not("cotizacion_id", "is", null)
+      .order("created_at", { ascending: false });
+    if (!session || !pendientes || pendientes.length === 0) return [];
+    const { data: ventas } = await supabase
+      .from("cotizaciones_comerciales")
+      .select("id, nombre_contesta_telefono, correo_contesta, tipo_espacio")
+      .eq("created_by", session.user.id)
+      .in(
+        "id",
+        pendientes.map((c) => c.cotizacion_id)
+      );
+    const ventaPorId = new Map((ventas || []).map((v) => [v.id, v]));
+    const propios = pendientes.filter((c) => ventaPorId.has(c.cotizacion_id));
+    const idsClientes = propios.map((c) => c.user_id).filter((id): id is string => !!id);
+    const idsOficinas = propios.map((c) => c.oficina_id).filter((id): id is string => !!id);
+    const [{ data: clientes }, { data: oficinas }] = await Promise.all([
+      idsClientes.length
+        ? supabase.from("profiles").select("id, nombre, email, empresa").in("id", idsClientes)
+        : Promise.resolve({ data: [] as { id: string; nombre: string; email: string; empresa: string | null }[] }),
+      idsOficinas.length
+        ? supabase.from("oficinas").select("id, numero").in("id", idsOficinas)
+        : Promise.resolve({ data: [] as { id: string; numero: string }[] }),
+    ]);
+    return propios.map((c) => {
+      const venta = ventaPorId.get(c.cotizacion_id);
+      const cliente = (clientes || []).find((p) => p.id === c.user_id);
+      const oficina = (oficinas || []).find((o) => o.id === c.oficina_id);
+      return {
+        ...c,
+        cliente_nombre: cliente?.nombre || c.cliente_nombre_historico || venta?.nombre_contesta_telefono || undefined,
+        cliente_empresa: cliente?.empresa || c.cliente_empresa_historico,
+        cliente_email: cliente?.email || c.cliente_email_historico || venta?.correo_contesta || undefined,
+        plan_nombre: [venta?.tipo_espacio, oficina ? `Oficina ${oficina.numero}` : null].filter(Boolean).join(" · ") || null,
+      } as Contrato;
+    });
+  }
+
   async function cargar() {
+    const propios = await cargarMios();
+    setMios(propios);
+    // Al aceptar una cotización se llega aquí con su contrato: se abre solo.
+    if (contratoIdInicial && !abrioInicial.current) {
+      abrioInicial.current = true;
+      setAbierto(propios.find((c) => c.id === contratoIdInicial) || null);
+    }
+    const idsMios = new Set(propios.map((c) => c.id));
     const [{ data: porFirmar }, { data: firmados }] = await Promise.all([
       supabase
         .from("contratos")
@@ -64,7 +126,7 @@ export default function ContratosVentas() {
         .order("archivo_firmado_at", { ascending: false })
         .limit(15),
     ]);
-    const lista = [...(porFirmar || []), ...(firmados || [])] as ContratoVentas[];
+    const lista = [...(porFirmar || []), ...(firmados || [])].filter((c) => !idsMios.has(c.id)) as ContratoVentas[];
     setContratos(lista);
 
     // Nombre del cliente (los contratos con cuenta lo traen del perfil).
@@ -162,6 +224,66 @@ export default function ContratosVentas() {
   return (
     <>
       {error && <p style={{ color: "#A32D2D", fontSize: 13 }}>{error}</p>}
+
+      {!cargando && (
+        <>
+          <p className="panel-section-label">Mis contratos en proceso ({mios.length})</p>
+          {mios.length === 0 ? (
+            <div className="empty-card">Cuando aceptes una de tus cotizaciones, su contrato aparece aquí.</div>
+          ) : (
+            mios.map((c) => (
+              <div className="contrato-card-admin" key={c.id}>
+                <div className="contrato-card-top">
+                  <div>
+                    <p className="contrato-cliente-nombre">
+                      {c.cliente_nombre || "Cliente"} {c.cliente_empresa ? `· ${c.cliente_empresa}` : ""}
+                    </p>
+                    {c.folio && <p className="contrato-detalle" style={{ fontWeight: 600 }}>Folio {c.folio}</p>}
+                    <p className="contrato-detalle">
+                      {c.centro}
+                      {c.plan_nombre ? ` · ${c.plan_nombre}` : ""}
+                      {c.renta_mensual ? ` · $${Number(c.renta_mensual).toLocaleString("es-MX")}/mes` : ""}
+                    </p>
+                    <p className="contrato-detalle">
+                      {c.estatus === "vigente"
+                        ? "👤 Aprobado: falta dar de alta al cliente"
+                        : c.archivo_firmado_url
+                        ? "✅ Firmado: falta que lo apruebes"
+                        : c.enviado_a_ventas_at
+                        ? "✍ En firma: falta subir la versión firmada"
+                        : c.archivo_machote_url || c.archivo_url
+                        ? "📝 Por preparar: descarga el machote y sube tu versión"
+                        : "⚠️ Falta aceptar su cotización para generar el contrato"}
+                    </p>
+                  </div>
+                </div>
+                {c.estatus === "vigente" ? (
+                  <a className="ver-pdf-btn" href={`/alta-cliente?contratoId=${c.id}`}>
+                    Continuar en Alta de cliente →
+                  </a>
+                ) : (
+                  <button type="button" className="ver-pdf-btn" onClick={() => setAbierto(c)}>
+                    ✎ Abrir contrato
+                  </button>
+                )}
+              </div>
+            ))
+          )}
+        </>
+      )}
+
+      {abierto && (
+        <ContratoModal
+          contrato={abierto}
+          esVentas
+          onClose={() => setAbierto(null)}
+          onGuardado={() => {
+            setAbierto(null);
+            cargar();
+          }}
+          onRefrescar={cargar}
+        />
+      )}
 
       <p className="panel-section-label">Contratos por firmar ({porFirmar.length})</p>
       {cargando ? (

@@ -29,6 +29,7 @@ export default function CotizacionesPage() {
   const [loading, setLoading] = useState(true);
   const [centro, setCentro] = useState<string | null>(null);
   const [miRol, setMiRol] = useState("");
+  const [miId, setMiId] = useState("");
   const [cotizaciones, setCotizaciones] = useState<Cotizacion[]>([]);
 
   const [aceptandoId, setAceptandoId] = useState<string | null>(null);
@@ -52,15 +53,19 @@ export default function CotizacionesPage() {
     const c = profile?.centro || null;
     setCentro(c);
     setMiRol(profile?.rol || "");
-    if (c) await fetchCotizaciones(c, profile?.rol || "");
+    setMiId(user.id);
+    if (c) await fetchCotizaciones(c, profile?.rol || "", user.id);
     setLoading(false);
   }
 
-  async function fetchCotizaciones(c: string, rol: string) {
+  async function fetchCotizaciones(c: string, rol: string, userId: string = miId) {
     let query = supabase.from("cotizaciones").select("*").order("created_at", { ascending: false });
     // Ejecutiva de Ventas: solo las de sus centros (León); la base también la limita
     // (migracion_rol_ejecutiva_ventas_7.sql).
     if (CENTROS_POR_ROL[rol]) query = query.in("centro", CENTROS_POR_ROL[rol]);
+    // Asesora de ventas: solo las que ella hizo, de cualquiera de sus centros. La base también
+    // la limita (migracion_ventas_solo_sus_cotizaciones.sql).
+    else if (rol === "ventas") query = query.eq("registrado_por", userId);
     else if (!ROLES_GLOBALES.includes(rol)) query = query.eq("centro", c);
     const { data } = await query;
     setCotizaciones(data || []);
@@ -125,7 +130,9 @@ export default function CotizacionesPage() {
           ← Regresar
         </Link>
         <p className="rep-title">Cotizaciones</p>
-        <p className="rep-sub">{CENTROS_POR_ROL[miRol] ? CENTROS_POR_ROL[miRol].join(" · ") : centro || "Selecciona un centro"}</p>
+        {miRol !== "ventas" && (
+          <p className="rep-sub">{CENTROS_POR_ROL[miRol] ? CENTROS_POR_ROL[miRol].join(" · ") : centro || "Selecciona un centro"}</p>
+        )}
       </div>
 
       <div className="rep-content">
@@ -175,6 +182,7 @@ export default function CotizacionesPage() {
                   <div>
                     <p className="item-card-titulo">{c.nombre}</p>
                     <p className="item-card-sub">
+                      {miRol === "ventas" && c.centro ? `🏢 ${c.centro} · ` : ""}
                       {new Date(c.created_at).toLocaleDateString("es-MX")}
                       {c.notas ? ` · ${c.notas}` : ""}
                     </p>

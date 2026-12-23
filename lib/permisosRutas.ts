@@ -39,7 +39,7 @@ const REGLAS: { prefijo: string; roles: string[] }[] = [
   { prefijo: "/cotizaciones", roles: ["admin", "gerente", "gerente_ventas", "ventas"] },
   { prefijo: "/prospectos", roles: ["admin", "gerente", "gerente_ventas", "ejecutiva_ventas", "ventas"] },
   { prefijo: "/paquetes", roles: ["admin", "gerente", "gerente_ventas", "ventas"] },
-  { prefijo: "/alta-cliente", roles: ["admin", "gerente", "gerente_ventas"] },
+  { prefijo: "/alta-cliente", roles: ["admin", "gerente", "gerente_ventas", "ventas"] },
   { prefijo: "/baja-cliente", roles: ["admin", "gerente", "gerente_ventas"] },
   { prefijo: "/deposito-garantia", roles: ["admin", "gerente", "gerente_ventas", "cobranza"] },
   { prefijo: "/expedientes", roles: ["admin", "gerente", "gerente_ventas", "cobranza"] },
