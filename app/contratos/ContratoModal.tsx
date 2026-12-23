@@ -112,6 +112,11 @@ export default function ContratoModal({
   const [catalogo, setCatalogo] = useState<CatalogoItem[]>([]);
   const [adicionales, setAdicionales] = useState<AdicionalRow[]>([]);
   const [cargandoAdicionales, setCargandoAdicionales] = useState(true);
+  // Lo que se está escribiendo en los campos de precio/cantidad de cada adicional
+  // (clave `${id}:precio` / `${id}:cantidad`). Igual que en Cotizar: el campo muestra
+  // el texto tal cual se teclea y la conversión de IVA solo afecta lo que se guarda,
+  // para que el valor no se corrompa con el redondeo en cada tecla.
+  const [textoAdicional, setTextoAdicional] = useState<Record<string, string>>({});
 
   const [mostrarPicker, setMostrarPicker] = useState(false);
   const [busquedaAdicional, setBusquedaAdicional] = useState("");
@@ -960,14 +965,23 @@ export default function ContratoModal({
                 <input
                   type="number"
                   step="0.01"
-                  value={conIva(a.concepto, a.costo_unitario)}
+                  value={textoAdicional[`${a.id}:precio`] ?? String(conIva(a.concepto, a.costo_unitario))}
+                  placeholder="0"
+                  onFocus={(e) => {
+                    const actual = conIva(a.concepto, a.costo_unitario);
+                    setTextoAdicional((prev) => ({ ...prev, [`${a.id}:precio`]: actual ? String(actual) : "" }));
+                    e.target.select();
+                  }}
+                  onBlur={() =>
+                    setTextoAdicional((prev) => {
+                      const { [`${a.id}:precio`]: _, ...resto } = prev;
+                      return resto;
+                    })
+                  }
                   onChange={(e) => {
+                    setTextoAdicional((prev) => ({ ...prev, [`${a.id}:precio`]: e.target.value }));
                     const capturado = Number(e.target.value);
-                    actualizarLinea(
-                      a,
-                      "costo_unitario",
-                      Number.isNaN(capturado) ? e.target.value : String(sinIva(a.concepto, capturado))
-                    );
+                    if (!Number.isNaN(capturado)) actualizarLinea(a, "costo_unitario", String(sinIva(a.concepto, capturado)));
                   }}
                   style={{ width: 70, border: "1px solid #eee", borderRadius: 8, padding: "6px 8px", fontSize: 12 }}
                 />
@@ -975,8 +989,22 @@ export default function ContratoModal({
                 <input
                   type="number"
                   min={1}
-                  value={a.cantidad}
-                  onChange={(e) => actualizarLinea(a, "cantidad", e.target.value)}
+                  value={textoAdicional[`${a.id}:cantidad`] ?? String(a.cantidad)}
+                  onFocus={(e) => {
+                    setTextoAdicional((prev) => ({ ...prev, [`${a.id}:cantidad`]: String(a.cantidad) }));
+                    e.target.select();
+                  }}
+                  onBlur={() =>
+                    setTextoAdicional((prev) => {
+                      const { [`${a.id}:cantidad`]: _, ...resto } = prev;
+                      return resto;
+                    })
+                  }
+                  onChange={(e) => {
+                    setTextoAdicional((prev) => ({ ...prev, [`${a.id}:cantidad`]: e.target.value }));
+                    // Vacío mientras se escribe: no se toca la cantidad guardada.
+                    if (e.target.value !== "") actualizarLinea(a, "cantidad", e.target.value);
+                  }}
                   style={{ width: 50, border: "1px solid #eee", borderRadius: 8, padding: "6px 8px", fontSize: 12 }}
                 />
               </div>
