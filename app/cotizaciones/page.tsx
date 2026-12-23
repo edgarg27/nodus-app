@@ -7,7 +7,7 @@ import BotonArchivo from "@/app/components/BotonArchivo";
 import ModalDatosFiscales from "./ModalDatosFiscales";
 import type { DatosFiscales, TipoPersonaFiscal } from "@/lib/datosFiscales";
 
-import { CENTROS_POR_ROL } from "@/lib/roles";
+import { CENTROS_POR_ROL, esVendedora } from "@/lib/roles";
 import Link from "next/link";
 
 const ROLES_GLOBALES = ["sistemas", "superadmin", "gerente", "gerente_ventas"];
@@ -60,12 +60,10 @@ export default function CotizacionesPage() {
 
   async function fetchCotizaciones(c: string, rol: string, userId: string = miId) {
     let query = supabase.from("cotizaciones").select("*").order("created_at", { ascending: false });
-    // Ejecutiva de Ventas: solo las de sus centros (León); la base también la limita
-    // (migracion_rol_ejecutiva_ventas_7.sql).
-    if (CENTROS_POR_ROL[rol]) query = query.in("centro", CENTROS_POR_ROL[rol]);
-    // Asesora de ventas: solo las que ella hizo, de cualquiera de sus centros. La base también
-    // la limita (migracion_ventas_solo_sus_cotizaciones.sql).
-    else if (rol === "ventas") query = query.eq("registrado_por", userId);
+    // Asesora y Ejecutiva de Ventas: solo las que ellas hicieron, de cualquiera de sus centros. La base también
+    // las limita (migracion_ventas_solo_sus_cotizaciones.sql y migracion_rol_ejecutiva_ventas_8.sql).
+    if (esVendedora(rol)) query = query.eq("registrado_por", userId);
+    else if (CENTROS_POR_ROL[rol]) query = query.in("centro", CENTROS_POR_ROL[rol]);
     else if (!ROLES_GLOBALES.includes(rol)) query = query.eq("centro", c);
     const { data } = await query;
     setCotizaciones(data || []);
@@ -130,7 +128,7 @@ export default function CotizacionesPage() {
           ← Regresar
         </Link>
         <p className="rep-title">Cotizaciones</p>
-        {miRol !== "ventas" && (
+        {!esVendedora(miRol) && (
           <p className="rep-sub">{CENTROS_POR_ROL[miRol] ? CENTROS_POR_ROL[miRol].join(" · ") : centro || "Selecciona un centro"}</p>
         )}
       </div>
@@ -182,7 +180,7 @@ export default function CotizacionesPage() {
                   <div>
                     <p className="item-card-titulo">{c.nombre}</p>
                     <p className="item-card-sub">
-                      {miRol === "ventas" && c.centro ? `🏢 ${c.centro} · ` : ""}
+                      {esVendedora(miRol) && c.centro ? `🏢 ${c.centro} · ` : ""}
                       {new Date(c.created_at).toLocaleDateString("es-MX")}
                       {c.notas ? ` · ${c.notas}` : ""}
                     </p>

@@ -207,7 +207,6 @@ export default function CotizarForm({
   prospectoRfcPreseleccionado,
   otraOpcion,
   centrosProspectos,
-  permiteRenovacion = true,
 }: {
   centro: string;
   clientePreseleccionadoId?: string;
@@ -233,9 +232,6 @@ export default function CotizarForm({
   otraOpcion?: { medio: string | null; observaciones: string | null; tipoProspecto: string | null; personas: number | null };
   // Centros en los que se buscan prospectos (los de quien cotiza). Sin esto, solo el centro elegido.
   centrosProspectos?: string[];
-  // false para quien no puede modificar contratos (Ejecutiva de Ventas): sin
-  // esto la renovación "se guardaba" pero la base la rechazaba sin avisar.
-  permiteRenovacion?: boolean;
 }) {
   const supabase = createClient();
   const router = useRouter();
@@ -2419,7 +2415,7 @@ export default function CotizarForm({
 
       {/* Renovación de contrato existente — solo tiene sentido con un
           cliente real ya seleccionado (no un prospecto). */}
-      {!!clienteId && permiteRenovacion && (
+      {!!clienteId && (
         <div>
           <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13 }}>
             <input

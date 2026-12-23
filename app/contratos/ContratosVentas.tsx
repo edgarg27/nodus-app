@@ -36,7 +36,17 @@ const fecha = (iso: string) => new Date(iso).toLocaleDateString("es-MX", { day: 
 // administradora de cada contrato que le mandó a firma. La firma en sí la hace
 // ella por su cuenta en Cincel; cuando tiene la versión firmada por ambas
 // partes, la sube aquí (o llega al correo de la administradora y la sube ella).
-export default function ContratosVentas({ contratoIdInicial = null }: { contratoIdInicial?: string | null }) {
+// `soloPropios`: sin los que manda a firma la administradora (Ejecutiva de Ventas).
+export default function ContratosVentas({
+  contratoIdInicial = null,
+  soloPropios = false,
+  onCambio,
+}: {
+  contratoIdInicial?: string | null;
+  soloPropios?: boolean;
+  // Para refrescar la lista de consulta que va debajo.
+  onCambio?: () => void;
+}) {
   const supabase = createClient();
   const [contratos, setContratos] = useState<ContratoVentas[]>([]);
   const [nombres, setNombres] = useState<Record<string, string>>({});
@@ -109,6 +119,10 @@ export default function ContratosVentas({ contratoIdInicial = null }: { contrato
     if (contratoIdInicial && !abrioInicial.current) {
       abrioInicial.current = true;
       setAbierto(propios.find((c) => c.id === contratoIdInicial) || null);
+    }
+    if (soloPropios) {
+      setCargando(false);
+      return;
     }
     const idsMios = new Set(propios.map((c) => c.id));
     const [{ data: porFirmar }, { data: firmados }] = await Promise.all([
@@ -280,13 +294,17 @@ export default function ContratosVentas({ contratoIdInicial = null }: { contrato
           onGuardado={() => {
             setAbierto(null);
             cargar();
+            onCambio?.();
           }}
-          onRefrescar={cargar}
+          onRefrescar={() => {
+            cargar();
+            onCambio?.();
+          }}
         />
       )}
 
-      <p className="panel-section-label">Contratos por firmar ({porFirmar.length})</p>
-      {cargando ? (
+      {!soloPropios && <p className="panel-section-label">Contratos por firmar ({porFirmar.length})</p>}
+      {soloPropios ? null : cargando ? (
         <div className="empty-card">Cargando…</div>
       ) : porFirmar.length === 0 ? (
         <div className="empty-card">No hay contratos por firmar: cuando la administradora suba uno a firma, aparece aquí.</div>

@@ -115,15 +115,17 @@ const RUTAS_CEO = ["/dashboard"];
 const RUTAS_GASTOS = ["/dashboard", "/gastos"];
 
 // Ejecutiva de Ventas: también lista cerrada. Al darle más módulos se agregan aquí (y en
-// su bloque de AdminPanel.tsx). Contratos lo ve de solo consulta.
+// su bloque de AdminPanel.tsx). En Contratos lleva los suyos y consulta los demás de León.
 const RUTAS_EJECUTIVA_VENTAS = [
   "/dashboard",
   "/prospectos",
   "/registrar-plan",
   "/cotizaciones",
   "/contratos",
+  "/alta-cliente",
   "/expedientes",
   "/sala-juntas",
+  "/mapa-oficinas",
   "/tours",
   "/experiencia-cliente",
   // Reporta como un cliente: la misma pantalla de Soporte, no la de Tickets del staff.

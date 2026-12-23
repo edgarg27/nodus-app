@@ -31,7 +31,7 @@ export type AccionApi =
 
 const ROLES_POR_ACCION: Record<AccionApi, string[]> = {
   // Cotizar y aprobar contratos (Centro, Alta de cliente, Contratos): generan cobros sueltos.
-  pagosCrear: ["admin", "gerente", "ventas", "sistemas", "operaciones", "gerente_ventas"],
+  pagosCrear: ["admin", "gerente", "ventas", "sistemas", "operaciones", "gerente_ventas", "ejecutiva_ventas"],
   // Cobros adicionales sueltos (/adicionales): hora extra de sala, copias, frituras…
   adicionalesCobrar: ["admin", "gerente", "gerente_ventas", "cobranza"],
   // Crear una tarjeta de fidelidad desde /fidelidad-admin (mismos roles que esa pantalla).
@@ -44,10 +44,10 @@ const ROLES_POR_ACCION: Record<AccionApi, string[]> = {
   facturaCancelar: ["admin", "gerente", "cobranza"],
   // Emitir (timbrar) la factura de un cobro pendiente, a pago diferido (Facturas).
   facturaEmitir: ["admin", "gerente", "cobranza"],
-  // Ventas: solo las cotizaciones que ella hizo (se comprueba en la ruta).
+  // Ventas y Ejecutiva de Ventas: solo las cotizaciones que ellas hicieron (se comprueba en la ruta).
   cotizacionAceptar: ["admin", "gerente", "ventas", "gerente_ventas", "ejecutiva_ventas"],
   cotizarPptx: ["admin", "gerente", "sistemas", "operaciones", "ventas", "gerente_ventas", "ejecutiva_ventas"],
-  crearCliente: ["admin", "gerente", "sistemas", "ventas", "gerente_ventas"],
+  crearCliente: ["admin", "gerente", "sistemas", "ventas", "gerente_ventas", "ejecutiva_ventas"],
   reenviarInvitacion: ["admin", "gerente", "sistemas", "gerente_ventas"],
   darBajaCliente: ["admin", "gerente", "sistemas", "gerente_ventas"],
   // Botón "generar facturas ahora" de Cobranza (el cron real entra con CRON_SECRET).

@@ -10,7 +10,7 @@ import { pedirLinkFirmado } from "@/lib/storage";
 import { exportarExcel, exportarExcelPorCentro } from "@/lib/exportExcel";
 import FileDropzone from "../soporte/FileDropzone";
 import QRCode from "qrcode";
-import { CENTROS_POR_ROL, esRolOperaciones, labelRol } from "@/lib/roles";
+import { CENTROS_POR_ROL, esRolOperaciones, esVendedora, labelRol } from "@/lib/roles";
 import { hoyMexicoISO, fechaLocal } from "@/lib/fechaMexico";
 import { HORAS_CALENDARIO, SALAS_POR_CENTRO, esFueraDeHorario } from "@/lib/horarioSala";
 import { esEspacioCowork, fmtHoras, horasPlaneadas, saldoHoras, ventanaHoras, type SaldoHoras } from "@/lib/horasCowork";
@@ -1403,9 +1403,9 @@ export default function CentroPanel({
         hora_inicio: calAHHMM(calSeleccion.horaInicio),
         hora_fin: calAHHMM(calSeleccion.horaFin),
         centro,
-        // Ventas también está sujeta a disponibilidad: su reservación queda
+        // Las vendedoras también están sujetas a disponibilidad: su reservación queda
         // pendiente hasta que la administradora la confirme.
-        estado: rol === "ventas" ? "pendiente" : "confirmada",
+        estado: esVendedora(rol) ? "pendiente" : "confirmada",
         fuera_horario: Array.from(
           { length: Math.ceil(calSeleccion.horaFin - 1e-9) - Math.floor(calSeleccion.horaInicio + 1e-9) },
           (_, i) => Math.floor(calSeleccion.horaInicio + 1e-9) + i
@@ -1432,7 +1432,7 @@ export default function CentroPanel({
       return;
     }
     // Ventas: se avisa a la administradora para que revise la disponibilidad.
-    if (rol === "ventas") {
+    if (esVendedora(rol)) {
       const { data: perfilVentas } = user
         ? await supabase.from("profiles").select("nombre").eq("id", user.id).maybeSingle()
         : { data: null };
@@ -3008,7 +3008,7 @@ export default function CentroPanel({
                           </div>
                         )}
                         <div className="nota-info">
-                          {rol === "ventas"
+                          {esVendedora(rol)
                             ? "⏳ Queda pendiente: la administradora confirma la disponibilidad antes de que se aparte."
                             : "✓ Se guarda directo como confirmada — no necesita aprobación."}
                         </div>
@@ -3030,7 +3030,7 @@ export default function CentroPanel({
                       }}
                       disabled={!calSeleccion || calGuardando}
                     >
-                      {calGuardando ? "Guardando..." : rol === "ventas" ? "Solicitar este horario" : "Reservar este horario"}
+                      {calGuardando ? "Guardando..." : esVendedora(rol) ? "Solicitar este horario" : "Reservar este horario"}
                     </button>
 
                     {calPreguntaPara && calSeleccion && (
@@ -3113,7 +3113,7 @@ export default function CentroPanel({
                               Cancelar
                             </button>
                             <button className="btn-aceptar" onClick={confirmarReservaAdmin} disabled={calGuardando}>
-                              {calGuardando ? "Guardando..." : rol === "ventas" ? "Solicitar horario" : "Reservar horario"}
+                              {calGuardando ? "Guardando..." : esVendedora(rol) ? "Solicitar horario" : "Reservar horario"}
                             </button>
                           </div>
                         </div>
@@ -3284,7 +3284,7 @@ export default function CentroPanel({
                             )}
                           </div>
                         </div>
-                        {rol === "ventas" ? (
+                        {esVendedora(rol) ? (
                           <p style={{ fontSize: 12, color: "#a3701f", margin: "6px 0 0" }}>
                             ⏳ Espera a que la administradora confirme la disponibilidad.
                           </p>

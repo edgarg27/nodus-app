@@ -7,6 +7,7 @@ import CentroPanel from "@/app/centro/CentroPanel";
 import { SALAS_POR_CENTRO } from "@/lib/horarioSala";
 
 import { CENTROS_POR_ROL } from "@/lib/roles";
+import { centrosDeVendedora } from "@/lib/centrosVentas";
 import Link from "next/link";
 
 const ROLES_GLOBALES = ["sistemas", "superadmin", "gerente"];
@@ -157,6 +158,8 @@ export default function SalaJuntasPage() {
   const [miRol, setMiRol] = useState("");
   const [miNombre, setMiNombre] = useState("");
   const [centrosDisponibles, setCentrosDisponibles] = useState<string[]>([]);
+  // Asesora y Ejecutiva de Ventas: cambian de centro arriba, en el encabezado.
+  const [misCentros, setMisCentros] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [registros, setRegistros] = useState<Registro[]>([]);
 
@@ -207,6 +210,7 @@ export default function SalaJuntasPage() {
     // Ejecutiva de Ventas: solo los centros de León.
     const centrosRol = CENTROS_POR_ROL[profile?.rol || ""];
     setCentrosDisponibles(centrosRol || Array.from(centros).sort());
+    setMisCentros(await centrosDeVendedora(supabase, profile?.rol, user.id));
     if (c) {
       setTipoSala(SALA_DEFAULT[c] || "");
       await fetchRegistros(c, profile?.rol || "");
@@ -214,14 +218,21 @@ export default function SalaJuntasPage() {
     setLoading(false);
   }
 
+  async function cambiarCentro(c: string) {
+    setCentro(c);
+    // La sala y la reservación ligada eran del centro anterior; lo demás que se haya escrito en la carta se queda.
+    setTipoSala(SALA_DEFAULT[c] || "");
+    setReservacionCarta(null);
+    setRegistros([]);
+    await fetchRegistros(c, miRol);
+  }
+
   async function fetchRegistros(c: string, rol: string) {
     let query = supabase
       .from("registros_sala_juntas")
       .select("id, nombre, curp, tipo_sala, fecha, hora, archivo_url, encargado_nombre")
       .order("created_at", { ascending: false });
-    const centrosRol = CENTROS_POR_ROL[rol];
-    if (centrosRol) query = query.in("centro", centrosRol);
-    else if (!ROLES_GLOBALES.includes(rol)) query = query.eq("centro", c);
+    if (!ROLES_GLOBALES.includes(rol)) query = query.eq("centro", c);
     const { data } = await query;
     setRegistros(data || []);
   }
@@ -364,6 +375,17 @@ export default function SalaJuntasPage() {
         </Link>
         <p className="rep-title">Sala de Juntas</p>
         <p className="rep-sub">{centro || "Selecciona un centro"}</p>
+        {misCentros.length > 1 && (
+          <div className="centro-selector">
+            <select value={centro || ""} onChange={(e) => cambiarCentro(e.target.value)} title="Centro">
+              {misCentros.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
       </div>
 
       <div className="centro-tabs">
@@ -389,6 +411,8 @@ export default function SalaJuntasPage() {
 
       {!loading && tab === "reservaciones" && (
         <CentroPanel
+          // El panel toma su centro al abrirse: al cambiarlo arriba se vuelve a cargar.
+          key={centro || ""}
           nombre={miNombre}
           rol={miRol}
           centroPerfil={centro}

@@ -1485,6 +1485,11 @@ export default function AdminPanel({
                 <img src="/icons/contrato.png" alt="" className="modulo-icon icon-img-32" />
                 <span className="modulo-name">Contratos</span>
               </Link>
+              <Link className="modulo-card" href="/alta-cliente">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/icons/nuevo-cliente.png" alt="" className="modulo-icon icon-img-32" />
+                <span className="modulo-name">Nuevo cliente</span>
+              </Link>
               <Link className="modulo-card" href="/experiencia-cliente">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src="/icons/calendario-eventos.png" alt="" className="modulo-icon icon-img-32" />
@@ -1499,6 +1504,11 @@ export default function AdminPanel({
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src="/icons/sala-juntas.png" alt="" className="modulo-icon icon-img-32" />
                 <span className="modulo-name">Sala de Juntas</span>
+              </Link>
+              <Link className="modulo-card" href="/mapa-oficinas">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/icons/mapa-oficinas.png" alt="" className="modulo-icon icon-img-32" />
+                <span className="modulo-name">Mapa oficinas</span>
               </Link>
               <Link className="modulo-card" href="/tours">
                 {/* eslint-disable-next-line @next/next/no-img-element */}

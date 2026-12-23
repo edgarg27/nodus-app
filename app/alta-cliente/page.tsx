@@ -17,6 +17,8 @@ import {
 import AnexosZora, { ANEXOS_VACIOS, guardarAnexos, hayAnexos, validarAnexos, type Anexos, type Oficina, type ResultadoAnexos } from "./AnexosZora";
 import Link from "next/link";
 
+import { CENTROS_POR_ROL, esVendedora } from "@/lib/roles";
+
 const ROLES_GLOBALES = ["sistemas", "superadmin", "gerente", "gerente_ventas"];
 const CENTROS_SUGERIDOS = ["Bosques", "Punto 45", "San Telmo", "Puerta Bajío Piso 2", "Puerta Bajío Piso 8", "Stadium", "ILEVA"];
 const FISCAL_VACIO = { nombre_fiscal: "", regimen_fiscal: "", cp_fiscal: "", uso_cfdi: USO_CFDI_DEFAULT };
@@ -129,8 +131,8 @@ function AltaClienteInner() {
   const [centrosDisponibles, setCentrosDisponibles] = useState<string[]>([]);
 
   const esGlobal = ROLES_GLOBALES.includes(miRol);
-  // Asesora de ventas: da de alta a los clientes de sus propias cotizaciones, en cualquiera de sus centros.
-  const esVentas = miRol === "ventas";
+  // Asesora y Ejecutiva de Ventas: dan de alta a los clientes de sus propias cotizaciones, en cualquiera de sus centros.
+  const esVentas = esVendedora(miRol);
   const [miId, setMiId] = useState("");
 
   useEffect(() => {
@@ -509,9 +511,11 @@ function AltaClienteInner() {
     if (ROLES_GLOBALES.includes(rol)) {
       setCentrosDisponibles(CENTROS_SUGERIDOS);
       setCentro(profile?.centro || CENTROS_SUGERIDOS[0]);
-    } else if (rol === "ventas") {
+    } else if (esVendedora(rol)) {
       const [{ data: permitidos }, { data: contrato }] = await Promise.all([
-        supabase.from("centros_permitidos").select("centro").eq("user_id", user.id),
+        CENTROS_POR_ROL[rol]
+          ? Promise.resolve({ data: CENTROS_POR_ROL[rol].map((centro) => ({ centro })) })
+          : supabase.from("centros_permitidos").select("centro").eq("user_id", user.id),
         // Si viene de aprobar un contrato, se abre en el centro de ese contrato.
         contratoIdDesdeUrl
           ? supabase.from("contratos").select("centro").eq("id", contratoIdDesdeUrl).maybeSingle()

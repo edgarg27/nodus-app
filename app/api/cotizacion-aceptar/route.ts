@@ -7,7 +7,7 @@ import { normalizarDatosFiscales, normalizarRfc, validarDatosFiscales } from "@/
 import { esFueraDeHorario, parseHorarioSala, salasDelCentro } from "@/lib/horarioSala";
 import { rolPuede } from "@/lib/permisosApi";
 import { fechaLocal } from "@/lib/fechaMexico";
-import { CENTROS_POR_ROL } from "@/lib/roles";
+import { CENTROS_POR_ROL, esVendedora } from "@/lib/roles";
 
 // Botón "✓ Aceptar" en /cotizaciones: redacta el contrato en .docx con los
 // datos de la venta ya capturados en CotizarForm.tsx (cotizaciones_comerciales)
@@ -47,8 +47,8 @@ export async function POST(req: NextRequest) {
   if (centrosRol && !centrosRol.includes(cotizacion.centro)) {
     return NextResponse.json({ error: "Solo puedes aceptar cotizaciones de tus centros" }, { status: 403 });
   }
-  // Asesora de ventas: solo acepta las cotizaciones que ella hizo.
-  if (miProfile?.rol === "ventas" && cotizacion.registrado_por !== session.user.id) {
+  // Asesora y Ejecutiva de Ventas: solo aceptan las cotizaciones que ellas hicieron.
+  if (esVendedora(miProfile?.rol) && cotizacion.registrado_por !== session.user.id) {
     return NextResponse.json({ error: "Solo puedes aceptar las cotizaciones que tú hiciste" }, { status: 403 });
   }
   if (cotizacion.estatus === "aceptada") {

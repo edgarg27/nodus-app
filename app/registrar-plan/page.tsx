@@ -58,7 +58,6 @@ function RegistrarPlanInner() {
   const [centro, setCentro] = useState<string | null>(null);
   const [centrosDisponibles, setCentrosDisponibles] = useState<string[]>([]);
   const [refreshKey, setRefreshKey] = useState(0);
-  const [miRol, setMiRol] = useState("");
 
   const esGlobal = centrosDisponibles.length > 1;
 
@@ -76,7 +75,6 @@ function RegistrarPlanInner() {
     if (!user) return;
     const { data: profile } = await supabase.from("profiles").select("rol, centro").eq("id", user.id).single();
     const rol = profile?.rol || "";
-    setMiRol(rol);
     let previa: CotizacionAnterior | null = null;
     if (otraOpcionId) {
       const { data } = await supabase
@@ -180,8 +178,6 @@ function RegistrarPlanInner() {
             }
             clientePreseleccionadoId={anterior?.cliente_id || clienteIdPreseleccionado}
             onRegistrado={() => setRefreshKey((k) => k + 1)}
-            // Contratos es solo consulta para la Ejecutiva de Ventas: no renueva.
-            permiteRenovacion={miRol !== "ejecutiva_ventas"}
             tipoEspacioPreseleccionado={tipoEspacioDesdeUrl}
             oficinaPreseleccionadaId={oficinaIdDesdeUrl}
             paquetePreseleccionadoId={paqueteIdDesdeUrl}
