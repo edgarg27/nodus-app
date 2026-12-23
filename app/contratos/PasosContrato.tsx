@@ -18,11 +18,14 @@ export default function PasosContrato({
   contrato,
   onCambio,
   onFirmadoCambio,
+  esVentas = false,
   children,
 }: {
   contrato: Contrato;
   onCambio: () => void;
   onFirmadoCambio: (url: string | null) => void;
+  // La asesora de ventas lleva su propio contrato: ella misma hace todos los pasos.
+  esVentas?: boolean;
   children?: ReactNode;
 }) {
   const supabase = createClient();
@@ -118,7 +121,7 @@ export default function PasosContrato({
       setDatos((d) => ({ ...d, enviado_a_ventas_at: ahora }));
       setConfirmandoFirma(false);
       // Aviso para Ventas (solo lo ve ese rol, ver AdminPanel → fetchNotificaciones).
-      await supabase.from("notificaciones").insert({
+      if (!esVentas) await supabase.from("notificaciones").insert({
         centro: contrato.centro,
         tipo: "contrato_a_firma",
         mensaje: `La administradora subió a firma el contrato de ${contrato.cliente_nombre || contrato.cliente_nombre_historico || "un cliente"}: es la última versión que subió.`,
@@ -247,7 +250,9 @@ export default function PasosContrato({
           {enviadoVentas ? (
             <>
               <p className="paso-desc">
-                Enviado a Ventas el {fecha(fechaEnvioVentas!)}. Le aparece la última versión que subiste.
+                {esVentas
+                  ? `Lista para firma desde el ${fecha(fechaEnvioVentas!)}: es la última versión que subiste.`
+                  : `Enviado a Ventas el ${fecha(fechaEnvioVentas!)}. Le aparece la última versión que subiste.`}
               </p>
               {!firmado && (
                 <button type="button" className="tel-borrar-btn" onClick={deshacerEnvio} disabled={ocupado === "deshacer"}>
@@ -259,7 +264,10 @@ export default function PasosContrato({
             <p className="paso-desc">Se habilita cuando subas la versión modificada.</p>
           ) : confirmandoFirma ? (
             <>
-              <p className="paso-desc">¿El cliente ya confirmó que todo está correcto? Se mandará a Ventas la última versión que subiste.</p>
+              <p className="paso-desc">
+                ¿El cliente ya confirmó que todo está correcto?{" "}
+                {esVentas ? "Se firmará la última versión que subiste." : "Se mandará a Ventas la última versión que subiste."}
+              </p>
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                 <button type="button" className="btn-aceptar" onClick={subirAFirma} disabled={ocupado === "firma"}>
                   {ocupado === "firma" ? "Enviando…" : "Sí, subir a firma"}
@@ -271,7 +279,11 @@ export default function PasosContrato({
             </>
           ) : (
             <>
-              <p className="paso-desc">Cuando el cliente confirme que todo está correcto, mándalo a Ventas para que lo suban a Cincel.</p>
+              <p className="paso-desc">
+                {esVentas
+                  ? "Cuando el cliente confirme que todo está correcto, márcalo para firma."
+                  : "Cuando el cliente confirme que todo está correcto, mándalo a Ventas para que lo suban a Cincel."}
+              </p>
               <button type="button" className="btn-aceptar" onClick={() => setConfirmandoFirma(true)}>
                 ✍ Subir a firma
               </button>
@@ -284,8 +296,12 @@ export default function PasosContrato({
       <div className={clase(firmado, enviadoVentas && !firmado)}>
         <span className="paso-num">{firmado ? "✓" : "4"}</span>
         <div className="paso-cuerpo">
-          <p className="paso-nombre">Ventas hace la firma en Cincel</p>
-          {enviadoVentas ? (
+          <p className="paso-nombre">{esVentas ? "Haz la firma en Cincel" : "Ventas hace la firma en Cincel"}</p>
+          {esVentas ? (
+            <p className="paso-desc">
+              {enviadoVentas ? "Sube la última versión a Cincel para que la firmen ambas partes." : "Se activa cuando lo subas a firma (paso 3)."}
+            </p>
+          ) : enviadoVentas ? (
             <p className="paso-desc">
               💼 Ventas ya tiene la última versión que subiste y se encarga de la firma en Cincel. No tienes que hacer nada
               en este paso.
@@ -302,8 +318,9 @@ export default function PasosContrato({
         <div className="paso-cuerpo">
           <p className="paso-nombre">Sube la versión firmada</p>
           <p className="paso-desc">
-            El contrato firmado por ambas partes llega a tu correo, o Ventas lo sube cuando lo tiene. Si ya lo tienes,
-            súbelo aquí; si Ventas ya lo subió, lo ves abajo. Es la versión que verán el cliente, Ventas y tú.
+            {esVentas
+              ? "Cuando tengas el contrato firmado por ambas partes, súbelo aquí. Es la versión que verán el cliente, la administradora y tú."
+              : "El contrato firmado por ambas partes llega a tu correo, o Ventas lo sube cuando lo tiene. Si ya lo tienes, súbelo aquí; si Ventas ya lo subió, lo ves abajo. Es la versión que verán el cliente, Ventas y tú."}
           </p>
           {firmado && (
             <div className="paso-archivo">

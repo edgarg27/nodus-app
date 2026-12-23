@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabaseAdmin";
 import { rolPuede } from "@/lib/permisosApi";
+import { esVendedora } from "@/lib/roles";
 import { accesoCliente } from "@/lib/facturasAcceso";
 import type { CfdiParseado } from "@/lib/cfdi";
 import { esTipoServicio } from "@/lib/tipoServicio";
@@ -34,7 +35,8 @@ export async function POST(req: NextRequest) {
   } = await supabase.auth.getSession();
   if (!session) return NextResponse.json({ error: "No autenticado" }, { status: 401 });
   const { data: yo } = await supabase.from("profiles").select("rol, centro").eq("id", session.user.id).single();
-  if (!rolPuede(yo?.rol, "crearCliente")) return NextResponse.json({ error: "No autorizado" }, { status: 403 });
+  // Las vendedoras dan de alta clientes, pero no migran historial de ZORA (contratos vigentes, pagos y facturas).
+  if (!rolPuede(yo?.rol, "crearCliente") || esVendedora(yo?.rol)) return NextResponse.json({ error: "No autorizado" }, { status: 403 });
 
   const b = await req.json().catch(() => ({}));
   const userId = typeof b.userId === "string" ? b.userId : "";

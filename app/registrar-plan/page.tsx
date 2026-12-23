@@ -11,6 +11,22 @@ import Link from "next/link";
 const ROLES_GLOBALES = ["sistemas", "superadmin", "gerente", "gerente_ventas"];
 const CENTROS_SUGERIDOS = ["Bosques", "Punto 45", "San Telmo", "Puerta Bajío Piso 2", "Puerta Bajío Piso 8", "Stadium", "ILEVA"];
 
+// Datos de contacto de una cotización ya hecha, para cotizarle otra opción a la misma persona.
+type CotizacionAnterior = {
+  id: string;
+  centro: string;
+  cliente_id: string | null;
+  prospecto_id: string | null;
+  nombre_contesta_telefono: string | null;
+  telefono_contesta: string | null;
+  correo_contesta: string | null;
+  rfc: string | null;
+  medio_contacto: string | null;
+  observaciones: string | null;
+  tipo_prospecto: string | null;
+  numero_personas: number | null;
+};
+
 function RegistrarPlanInner() {
   const supabase = createClient();
   const searchParams = useSearchParams();
@@ -33,18 +49,23 @@ function RegistrarPlanInner() {
   const prospectoInteresDesdeUrl = searchParams.get("prospectoInteres") || undefined;
   const prospectoRfcDesdeUrl = searchParams.get("prospectoRfc") || undefined;
 
+  // "Cotizar otra opción" (al terminar de cotizar): solo viaja el id, los datos
+  // de la persona se leen de la base.
+  const otraOpcionId = searchParams.get("otraOpcion") || "";
+  const [anterior, setAnterior] = useState<CotizacionAnterior | null>(null);
+
   const [loading, setLoading] = useState(true);
   const [centro, setCentro] = useState<string | null>(null);
   const [centrosDisponibles, setCentrosDisponibles] = useState<string[]>([]);
   const [refreshKey, setRefreshKey] = useState(0);
-  const [miRol, setMiRol] = useState("");
 
   const esGlobal = centrosDisponibles.length > 1;
 
   useEffect(() => {
     init();
+    // Al pedir otra opción desde esta misma pantalla solo cambia el parámetro: se vuelve a cargar.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [otraOpcionId]);
 
   async function init() {
     setLoading(true);
@@ -54,7 +75,19 @@ function RegistrarPlanInner() {
     if (!user) return;
     const { data: profile } = await supabase.from("profiles").select("rol, centro").eq("id", user.id).single();
     const rol = profile?.rol || "";
-    setMiRol(rol);
+    let previa: CotizacionAnterior | null = null;
+    if (otraOpcionId) {
+      const { data } = await supabase
+        .from("cotizaciones_comerciales")
+        .select(
+          "id, centro, cliente_id, prospecto_id, nombre_contesta_telefono, telefono_contesta, correo_contesta, rfc, medio_contacto, observaciones, tipo_prospecto, numero_personas"
+        )
+        .eq("id", otraOpcionId)
+        .maybeSingle();
+      previa = data;
+    }
+    setAnterior(previa);
+    const centroInicial = previa?.centro || centroDesdeUrl;
     let centrosRol: string[] | undefined = CENTROS_POR_ROL[rol];
     // Asesora de ventas que vende para varios centros (p. ej. ventas en línea): cotiza en los de
     // su lista de centros_permitidos (ver migracion_ventas_prospectos_varios_centros.sql).
@@ -65,11 +98,11 @@ function RegistrarPlanInner() {
     }
     if (ROLES_GLOBALES.includes(rol)) {
       setCentrosDisponibles(CENTROS_SUGERIDOS);
-      setCentro(centroDesdeUrl || profile?.centro || CENTROS_SUGERIDOS[0]);
+      setCentro(centroInicial || profile?.centro || CENTROS_SUGERIDOS[0]);
     } else if (centrosRol) {
       // Ejecutiva de Ventas: cotiza solo en los centros de León. Asesora de varios centros: los suyos.
       setCentrosDisponibles(centrosRol);
-      const preferido = centroDesdeUrl || (rol === "ventas" ? profile?.centro || "" : "");
+      const preferido = centroInicial || (rol === "ventas" ? profile?.centro || "" : "");
       setCentro(centrosRol.includes(preferido) ? preferido : centrosRol[0]);
     } else {
       setCentro(profile?.centro || null);
@@ -112,26 +145,53 @@ function RegistrarPlanInner() {
             <p style={{ color: "#888", fontSize: 13, margin: 0 }}>Cargando...</p>
           </div>
         ) : (
+          <>
+          {otraOpcionId && (
+            <div className="empty-card" style={{ textAlign: "left", marginBottom: 12 }}>
+              <p style={{ margin: 0, fontWeight: 700, color: "#1a1a1a" }}>
+                {anterior
+                  ? `Otra opción para ${anterior.nombre_contesta_telefono?.trim() || "esta persona"}`
+                  : "No se pudieron cargar los datos de la cotización anterior"}
+              </p>
+              <p style={{ margin: "2px 0 0", fontSize: 13, color: "#555" }}>
+                {anterior
+                  ? `Sus datos ya están puestos: solo elige el espacio.${
+                      centrosDisponibles.length > 1 ? " ¿Es en otro centro? Cámbialo aquí arriba." : ""
+                    }`
+                  : "Puedes buscar al prospecto aquí abajo o llenar sus datos."}
+              </p>
+            </div>
+          )}
           <CotizarForm
-            key={refreshKey}
+            key={`${refreshKey}-${anterior?.id || ""}`}
             centro={centro}
-            clientePreseleccionadoId={clienteIdPreseleccionado}
+            centrosProspectos={centrosDisponibles}
+            otraOpcion={
+              anterior
+                ? {
+                    medio: anterior.medio_contacto,
+                    observaciones: anterior.observaciones,
+                    tipoProspecto: anterior.tipo_prospecto,
+                    personas: anterior.numero_personas,
+                  }
+                : undefined
+            }
+            clientePreseleccionadoId={anterior?.cliente_id || clienteIdPreseleccionado}
             onRegistrado={() => setRefreshKey((k) => k + 1)}
-            // Contratos es solo consulta para la Ejecutiva de Ventas: no renueva.
-            permiteRenovacion={miRol !== "ejecutiva_ventas"}
             tipoEspacioPreseleccionado={tipoEspacioDesdeUrl}
             oficinaPreseleccionadaId={oficinaIdDesdeUrl}
             paquetePreseleccionadoId={paqueteIdDesdeUrl}
             fechaInicioPreseleccionada={fechaInicioDesdeUrl}
             modalidadPreseleccionada={modalidadDesdeUrl}
             cantidadPreseleccionada={cantidadDesdeUrl}
-            prospectoIdPreseleccionado={prospectoIdDesdeUrl}
-            prospectoNombrePreseleccionado={prospectoNombreDesdeUrl}
-            prospectoTelefonoPreseleccionado={prospectoTelefonoDesdeUrl}
-            prospectoEmailPreseleccionado={prospectoEmailDesdeUrl}
+            prospectoIdPreseleccionado={anterior?.prospecto_id || prospectoIdDesdeUrl}
+            prospectoNombrePreseleccionado={anterior?.nombre_contesta_telefono?.trim() || prospectoNombreDesdeUrl}
+            prospectoTelefonoPreseleccionado={anterior?.telefono_contesta || prospectoTelefonoDesdeUrl}
+            prospectoEmailPreseleccionado={anterior?.correo_contesta || prospectoEmailDesdeUrl}
             prospectoInteresPreseleccionado={prospectoInteresDesdeUrl}
-            prospectoRfcPreseleccionado={prospectoRfcDesdeUrl}
+            prospectoRfcPreseleccionado={anterior?.rfc || prospectoRfcDesdeUrl}
           />
+          </>
         )}
       </div>
     </div>

@@ -45,12 +45,24 @@ export default function AvisoContratoVentas() {
   async function revisar() {
     const { data: contratos } = await supabase
       .from("contratos")
-      .select("id, centro, user_id, cliente_nombre_historico, cliente_email_historico, archivo_url, archivo_machote_url, enviado_a_ventas_at")
+      .select("id, centro, user_id, cliente_nombre_historico, cliente_email_historico, archivo_url, archivo_machote_url, enviado_a_ventas_at, cotizacion_id")
       .eq("estatus", "pre_aprobado")
       .not("enviado_a_ventas_at", "is", null)
       .is("archivo_firmado_url", null);
     const vistos = leerVistos();
-    const nuevos = (contratos || []).filter((c) => !vistos.includes(`${c.id}:${c.enviado_a_ventas_at}`));
+    // Los de sus propias cotizaciones los sube ella misma a firma: no se le avisa de esos.
+    const idsCotizacion = (contratos || []).map((c) => c.cotizacion_id).filter((id): id is string => !!id);
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+    const { data: propias } =
+      session && idsCotizacion.length
+        ? await supabase.from("cotizaciones_comerciales").select("id").eq("created_by", session.user.id).in("id", idsCotizacion)
+        : { data: [] as { id: string }[] };
+    const mias = new Set((propias || []).map((p) => p.id));
+    const nuevos = (contratos || []).filter(
+      (c) => !mias.has(c.cotizacion_id) && !vistos.includes(`${c.id}:${c.enviado_a_ventas_at}`)
+    );
     if (nuevos.length === 0) {
       setAvisos([]);
       return;

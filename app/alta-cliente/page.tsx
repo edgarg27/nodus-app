@@ -17,6 +17,8 @@ import {
 import AnexosZora, { ANEXOS_VACIOS, guardarAnexos, hayAnexos, validarAnexos, type Anexos, type Oficina, type ResultadoAnexos } from "./AnexosZora";
 import Link from "next/link";
 
+import { CENTROS_POR_ROL, esVendedora } from "@/lib/roles";
+
 const ROLES_GLOBALES = ["sistemas", "superadmin", "gerente", "gerente_ventas"];
 const CENTROS_SUGERIDOS = ["Bosques", "Punto 45", "San Telmo", "Puerta Bajío Piso 2", "Puerta Bajío Piso 8", "Stadium", "ILEVA"];
 const FISCAL_VACIO = { nombre_fiscal: "", regimen_fiscal: "", cp_fiscal: "", uso_cfdi: USO_CFDI_DEFAULT };
@@ -129,6 +131,9 @@ function AltaClienteInner() {
   const [centrosDisponibles, setCentrosDisponibles] = useState<string[]>([]);
 
   const esGlobal = ROLES_GLOBALES.includes(miRol);
+  // Asesora y Ejecutiva de Ventas: dan de alta a los clientes de sus propias cotizaciones, en cualquiera de sus centros.
+  const esVentas = esVendedora(miRol);
+  const [miId, setMiId] = useState("");
 
   useEffect(() => {
     init();
@@ -259,20 +264,22 @@ function AltaClienteInner() {
         correo_contesta: string | null;
         tipo_espacio: string | null;
         razon_social: string | null;
+        created_by: string | null;
       }
     > = {};
     if (cotizacionIds.length > 0) {
       const { data: cots } = await supabase
         .from("cotizaciones_comerciales")
-        .select("id, nombre_contesta_telefono, telefono_contesta, correo_contesta, tipo_espacio, razon_social")
+        .select("id, nombre_contesta_telefono, telefono_contesta, correo_contesta, tipo_espacio, razon_social, created_by")
         .in("id", cotizacionIds);
       (cots || []).forEach((c2) => {
         cotPorId[c2.id] = c2;
       });
     }
 
+    const visibles = (conts || []).filter((ct) => !esVentas || (!!ct.cotizacion_id && cotPorId[ct.cotizacion_id]?.created_by === miId));
     setContratosPendientes(
-      (conts || []).map((ct) => {
+      visibles.map((ct) => {
         const cot = ct.cotizacion_id ? cotPorId[ct.cotizacion_id] : null;
         return {
           ...ct,
@@ -500,9 +507,24 @@ function AltaClienteInner() {
     const { data: profile } = await supabase.from("profiles").select("rol, centro").eq("id", user.id).single();
     const rol = profile?.rol || "";
     setMiRol(rol);
+    setMiId(user.id);
     if (ROLES_GLOBALES.includes(rol)) {
       setCentrosDisponibles(CENTROS_SUGERIDOS);
       setCentro(profile?.centro || CENTROS_SUGERIDOS[0]);
+    } else if (esVendedora(rol)) {
+      const [{ data: permitidos }, { data: contrato }] = await Promise.all([
+        CENTROS_POR_ROL[rol]
+          ? Promise.resolve({ data: CENTROS_POR_ROL[rol].map((centro) => ({ centro })) })
+          : supabase.from("centros_permitidos").select("centro").eq("user_id", user.id),
+        // Si viene de aprobar un contrato, se abre en el centro de ese contrato.
+        contratoIdDesdeUrl
+          ? supabase.from("contratos").select("centro").eq("id", contratoIdDesdeUrl).maybeSingle()
+          : Promise.resolve({ data: null as { centro: string } | null }),
+      ]);
+      const lista = (permitidos || []).map((p) => p.centro as string);
+      const misCentros = CENTROS_SUGERIDOS.filter((c) => lista.includes(c));
+      setCentrosDisponibles(misCentros);
+      setCentro(contrato?.centro && misCentros.includes(contrato.centro) ? contrato.centro : profile?.centro || misCentros[0] || null);
     } else {
       setCentro(profile?.centro || null);
     }
@@ -854,9 +876,17 @@ function AltaClienteInner() {
         </Link>
         <p className="rep-title">Nuevo cliente</p>
         <p className="rep-sub">{centro || "Selecciona un centro"}</p>
-        {esGlobal && centrosDisponibles.length > 1 && (
+        {(esGlobal || esVentas) && centrosDisponibles.length > 1 && (
           <div className="centro-selector">
-            <select value={centro || ""} onChange={(e) => setCentro(e.target.value)}>
+            <select
+              value={centro || ""}
+              onChange={(e) => {
+                // Lo elegido es del centro anterior.
+                limpiarContrato();
+                limpiarClienteExistente();
+                setCentro(e.target.value);
+              }}
+            >
               {centrosDisponibles.map((c) => (
                 <option key={c} value={c}>
                   {c}
@@ -1328,6 +1358,7 @@ function AltaClienteInner() {
                   <small>El flujo normal: armado en Cotizar o Contratos.</small>
                 </span>
               </label>
+              {!esVentas && (
               <label className={modoContrato === "anexar" ? "activa" : ""}>
                 <input
                   type="radio"
@@ -1344,6 +1375,7 @@ function AltaClienteInner() {
                   <small>Se captura abajo, en “Anexar contrato, pagos y facturas”.</small>
                 </span>
               </label>
+              )}
               <label className={modoContrato === "ninguno" ? "activa" : ""}>
                 <input
                   type="radio"
@@ -1373,6 +1405,7 @@ function AltaClienteInner() {
 
             {errorContrato && <p style={{ color: "#A32D2D", fontSize: 13, marginTop: 8 }}>{errorContrato}</p>}
 
+            {!esVentas && (
             <div className={"alta-drop" + (verAnexos ? " abierto" : "")}>
               <button type="button" className="alta-drop-cab" onClick={() => setVerAnexos((v) => !v)}>
                 <span>
@@ -1391,6 +1424,7 @@ function AltaClienteInner() {
                 />
               )}
             </div>
+            )}
 
             {errorCliente && <p style={{ color: "#A32D2D", fontSize: 13 }}>{errorCliente}</p>}
             {avisoMismoCliente && <p style={{ color: "#854F0B", fontSize: 13 }}>{avisoMismoCliente}</p>}

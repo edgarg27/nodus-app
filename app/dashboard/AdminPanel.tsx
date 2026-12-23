@@ -1485,10 +1485,10 @@ export default function AdminPanel({
                 <img src="/icons/contrato.png" alt="" className="modulo-icon icon-img-32" />
                 <span className="modulo-name">Contratos</span>
               </Link>
-              <Link className="modulo-card" href="/experiencia-cliente">
+              <Link className="modulo-card" href="/alta-cliente">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/icons/calendario-eventos.png" alt="" className="modulo-icon icon-img-32" />
-                <span className="modulo-name">Calendario de Eventos</span>
+                <img src="/icons/nuevo-cliente.png" alt="" className="modulo-icon icon-img-32" />
+                <span className="modulo-name">Nuevo cliente</span>
               </Link>
             </div>
             <p className="panel-section-label" style={{ marginTop: 16 }}>
@@ -1500,10 +1500,20 @@ export default function AdminPanel({
                 <img src="/icons/sala-juntas.png" alt="" className="modulo-icon icon-img-32" />
                 <span className="modulo-name">Sala de Juntas</span>
               </Link>
+              <Link className="modulo-card" href="/mapa-oficinas">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/icons/mapa-oficinas.png" alt="" className="modulo-icon icon-img-32" />
+                <span className="modulo-name">Mapa oficinas</span>
+              </Link>
               <Link className="modulo-card" href="/tours">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src="/icons/tours.png" alt="" className="modulo-icon icon-img-32" />
                 <span className="modulo-name">Tours</span>
+              </Link>
+              <Link className="modulo-card" href="/paquetes">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/icons/planes.png" alt="" className="modulo-icon icon-img-32" />
+                <span className="modulo-name">Planes</span>
               </Link>
               <Link className="modulo-card" href="/expedientes">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -1519,6 +1529,11 @@ export default function AdminPanel({
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src="/icons/documentacion-centro.png" alt="" className="modulo-icon icon-img-32" />
                 <span className="modulo-name">Documentación del centro</span>
+              </Link>
+              <Link className="modulo-card" href="/experiencia-cliente">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/icons/calendario-eventos.png" alt="" className="modulo-icon icon-img-32" />
+                <span className="modulo-name">Calendario de Eventos</span>
               </Link>
             </div>
           </div>
@@ -1547,6 +1562,21 @@ export default function AdminPanel({
                 <img src="/icons/cotizaciones.png" alt="" className="modulo-icon icon-img-32" />
                 <span className="modulo-name">Cotizaciones</span>
               </Link>
+              <Link className="modulo-card" href="/contratos">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/icons/contrato.png" alt="" className="modulo-icon icon-img-32" />
+                <span className="modulo-name">Contratos{contratosPorSubir > 0 ? ` (${contratosPorSubir} por firmar)` : ""}</span>
+              </Link>
+              <Link className="modulo-card" href="/alta-cliente">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/icons/nuevo-cliente.png" alt="" className="modulo-icon icon-img-32" />
+                <span className="modulo-name">Nuevo cliente</span>
+              </Link>
+              <Link className="modulo-card" href="/correos">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/icons/correos.png" alt="" className="modulo-icon icon-img-32" />
+                <span className="modulo-name">Correos</span>
+              </Link>
               <Link className="modulo-card" href="/tours">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src="/icons/tours.png" alt="" className="modulo-icon icon-img-32" />
@@ -1557,11 +1587,6 @@ export default function AdminPanel({
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src="/icons/planes.png" alt="" className="modulo-icon icon-img-32" />
                 <span className="modulo-name">Planes</span>
-              </Link>
-              <Link className="modulo-card" href="/contratos">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/icons/contrato.png" alt="" className="modulo-icon icon-img-32" />
-                <span className="modulo-name">Contratos{contratosPorSubir > 0 ? ` (${contratosPorSubir} por firmar)` : ""}</span>
               </Link>
               <Link className="modulo-card" href="/sala-juntas">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -1577,11 +1602,6 @@ export default function AdminPanel({
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src="/icons/calendario-eventos.png" alt="" className="modulo-icon icon-img-32" />
                 <span className="modulo-name">Calendario de Eventos</span>
-              </Link>
-              <Link className="modulo-card" href="/correos">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/icons/correos.png" alt="" className="modulo-icon icon-img-32" />
-                <span className="modulo-name">Correos</span>
               </Link>
             </div>
           </div>

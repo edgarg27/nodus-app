@@ -21,6 +21,7 @@ const ROLES_GLOBALES = ["sistemas", "superadmin", "gerente", "atencion_cliente",
 // qué centro va el tour (antes no podían agendar y el aviso decía que
 // faltaba nombre/fecha).
 import { CENTROS_POR_ROL } from "@/lib/roles";
+import { centrosDeVendedora } from "@/lib/centrosVentas";
 import Link from "next/link";
 
 const CENTROS_TOUR = ["Bosques", "Punto 45", "San Telmo", "Puerta Bajío Piso 2", "Puerta Bajío Piso 8", "Stadium", "ILEVA"];
@@ -56,7 +57,9 @@ export default function ToursPage() {
   const [centroTour, setCentroTour] = useState(CENTROS_TOUR[0]);
   const [borrandoTourId, setBorrandoTourId] = useState<string | null>(null);
   // Ejecutiva de Ventas elige entre los centros de León (y solo ve los tours de esos).
-  const centrosRol = CENTROS_POR_ROL[miRol];
+  // Asesora y Ejecutiva de Ventas: ven los tours de todos sus centros y eligen a cuál va cada uno.
+  const [misCentros, setMisCentros] = useState<string[]>([]);
+  const centrosRol = CENTROS_POR_ROL[miRol] || (misCentros.length > 1 ? misCentros : undefined);
   const esGlobal = ROLES_GLOBALES.includes(miRol) || !!centrosRol;
   const centrosTour = centrosRol || CENTROS_TOUR;
 
@@ -75,16 +78,21 @@ export default function ToursPage() {
     setMiNombre(profile?.nombre || "");
     const c = profile?.centro || null;
     setCentro(c);
-    if (c) setCentroTour(c);
+    const centrosVentas = await centrosDeVendedora(supabase, profile?.rol, user.id);
+    setMisCentros(centrosVentas);
+    // Con varios centros no se pone ninguno por omisión: así no se agenda en el suyo sin querer.
+    if (centrosVentas.length > 1) setCentroTour("");
+    else if (c) setCentroTour(c);
     // Los globales ven los tours de todos los centros aunque su perfil no
     // tenga centro.
-    if (c || ROLES_GLOBALES.includes(profile?.rol || "")) await fetchTours(c, profile?.rol || "");
+    if (c || ROLES_GLOBALES.includes(profile?.rol || "")) await fetchTours(c, profile?.rol || "", centrosVentas);
     setLoading(false);
   }
 
-  async function fetchTours(c: string | null, rol: string) {
+  async function fetchTours(c: string | null, rol: string, centrosVentas: string[] = misCentros) {
     let query = supabase.from("tours").select("*").order("fecha").order("hora");
     if (CENTROS_POR_ROL[rol]) query = query.in("centro", CENTROS_POR_ROL[rol]);
+    else if (centrosVentas.length > 1) query = query.in("centro", centrosVentas);
     else if (!ROLES_GLOBALES.includes(rol) && c) query = query.eq("centro", c);
     const { data } = await query;
     setTours(data || []);
@@ -121,6 +129,10 @@ export default function ToursPage() {
     const centroDestino = esGlobal ? centroTour : centro;
     if (!form.nombre.trim() || !form.fecha) {
       setError("Nombre y fecha son obligatorios");
+      return;
+    }
+    if (!centroDestino && misCentros.length > 1) {
+      setError("Elige en qué centro es el tour");
       return;
     }
     if (!centroDestino) {
@@ -184,6 +196,7 @@ export default function ToursPage() {
     }
 
     setForm({ nombre: "", telefono: "", correo: "", fecha: hoyISO(), hora: "", tipoEspacioInteres: "", notas: "" });
+    if (misCentros.length > 1) setCentroTour("");
     setMostrarForm(false);
     setGuardando(false);
     setEnviado(true);
@@ -204,7 +217,7 @@ export default function ToursPage() {
           ← Regresar
         </Link>
         <p className="rep-title">Tours</p>
-        <p className="rep-sub">{centrosRol ? centrosRol.join(" · ") : esGlobal ? "Todos los centros" : centro || "Selecciona un centro"}</p>
+        <p className="rep-sub">{misCentros.length > 1 ? "Todos tus centros" : centrosRol ? centrosRol.join(" · ") : esGlobal ? "Todos los centros" : centro || "Selecciona un centro"}</p>
       </div>
 
       <div className="rep-content">
@@ -234,7 +247,10 @@ export default function ToursPage() {
                 tourseHoy.map((t) => (
                   <div className="tour-hoy-item" key={t.id}>
                     <span className="tour-hoy-nombre">{t.nombre}</span>
-                    <span className="tour-hoy-hora">{t.hora || "Sin hora"}</span>
+                    <span className="tour-hoy-hora">
+                      {misCentros.length > 1 && t.centro ? `🏢 ${t.centro} · ` : ""}
+                      {t.hora || "Sin hora"}
+                    </span>
                   </div>
                 ))
               )}
@@ -258,9 +274,15 @@ export default function ToursPage() {
                 <div className="tel-form-grid">
                   {esGlobal && (
                     <select value={centroTour} onChange={(e) => setCentroTour(e.target.value)} title="Centro del tour">
+                      {/* Solo se ve mientras no elige centro; no aparece en la lista. */}
+                      {misCentros.length > 1 && (
+                        <option value="" hidden>
+                          Centro del tour
+                        </option>
+                      )}
                       {centrosTour.map((c) => (
                         <option key={c} value={c}>
-                          🏢 {c}
+                          {misCentros.length > 1 ? c : `🏢 ${c}`}
                         </option>
                       ))}
                     </select>

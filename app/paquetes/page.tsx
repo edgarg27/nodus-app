@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { esSuperadmin } from "@/lib/roles";
+import { centrosDeVendedora } from "@/lib/centrosVentas";
 import Link from "next/link";
 
 const ROLES_GLOBALES = ["sistemas", "superadmin", "gerente", "gerente_ventas"];
@@ -201,7 +202,6 @@ export default function PaquetesPage() {
     fetchCoffeeBreak();
   }
 
-  const esGlobal = ROLES_GLOBALES.includes(miRol);
   // Solo superadmin/gerente y la gerente de ventas pueden crear/editar/borrar paquetes — el resto de roles
   // (incluyendo "admin" de centro) únicamente los visualiza.
   const puedeGestionarPaquetes = esSuperadmin(miRol) || miRol === "gerente_ventas";
@@ -229,7 +229,10 @@ export default function PaquetesPage() {
       setCentrosDisponibles(CENTROS_SUGERIDOS);
       setCentro(profile?.centro || CENTROS_SUGERIDOS[0]);
     } else {
-      setCentro(profile?.centro || null);
+      // Asesora y Ejecutiva de Ventas: consultan los planes de cualquiera de sus centros.
+      const centrosVentas = await centrosDeVendedora(supabase, rol, user.id);
+      setCentrosDisponibles(centrosVentas);
+      setCentro(profile?.centro || centrosVentas[0] || null);
     }
   }
 
@@ -385,7 +388,7 @@ export default function PaquetesPage() {
         </Link>
         <p className="rep-title">Planes</p>
         <p className="rep-sub">{centro || "Selecciona un centro"}</p>
-        {esGlobal && centrosDisponibles.length > 1 && (
+        {centrosDisponibles.length > 1 && (
           <div className="centro-selector">
             <select value={centro || ""} onChange={(e) => setCentro(e.target.value)}>
               {centrosDisponibles.map((c) => (

@@ -39,7 +39,7 @@ const REGLAS: { prefijo: string; roles: string[] }[] = [
   { prefijo: "/cotizaciones", roles: ["admin", "gerente", "gerente_ventas", "ventas"] },
   { prefijo: "/prospectos", roles: ["admin", "gerente", "gerente_ventas", "ejecutiva_ventas", "ventas"] },
   { prefijo: "/paquetes", roles: ["admin", "gerente", "gerente_ventas", "ventas"] },
-  { prefijo: "/alta-cliente", roles: ["admin", "gerente", "gerente_ventas"] },
+  { prefijo: "/alta-cliente", roles: ["admin", "gerente", "gerente_ventas", "ventas"] },
   { prefijo: "/baja-cliente", roles: ["admin", "gerente", "gerente_ventas"] },
   { prefijo: "/deposito-garantia", roles: ["admin", "gerente", "gerente_ventas", "cobranza"] },
   { prefijo: "/expedientes", roles: ["admin", "gerente", "gerente_ventas", "cobranza"] },
@@ -115,16 +115,20 @@ const RUTAS_CEO = ["/dashboard"];
 const RUTAS_GASTOS = ["/dashboard", "/gastos"];
 
 // Ejecutiva de Ventas: también lista cerrada. Al darle más módulos se agregan aquí (y en
-// su bloque de AdminPanel.tsx). Contratos lo ve de solo consulta.
+// su bloque de AdminPanel.tsx). En Contratos lleva los suyos y consulta los demás de León.
 const RUTAS_EJECUTIVA_VENTAS = [
   "/dashboard",
   "/prospectos",
   "/registrar-plan",
   "/cotizaciones",
   "/contratos",
+  "/alta-cliente",
   "/expedientes",
   "/sala-juntas",
+  "/mapa-oficinas",
   "/tours",
+  // Planes: solo consulta (crear/editar es de gerencia, app/paquetes/page.tsx).
+  "/paquetes",
   "/experiencia-cliente",
   // Reporta como un cliente: la misma pantalla de Soporte, no la de Tickets del staff.
   "/soporte",

@@ -34,6 +34,13 @@ export const CENTROS_POR_ROL: Record<string, string[]> = {
   mantenimiento: ["Puerta Bajío Piso 2", "Puerta Bajío Piso 8", "Stadium"],
 };
 
+// Roles que llevan su propia venta completa: ven y aceptan solo sus cotizaciones, preparan y aprueban esos
+// contratos y dan de alta a esos clientes. "ventas" en los centros de su lista (centros_permitidos) y
+// "ejecutiva_ventas" en los de CENTROS_POR_ROL.
+export function esVendedora(rol: string | null | undefined): boolean {
+  return rol === "ventas" || rol === "ejecutiva_ventas";
+}
+
 // Roles que trabajan como Operaciones (tickets de mantenimiento, Mtto. y pagos a
 // proveedores). "operaciones" es la arquitecta (todos los centros); "mantenimiento"
 // hace lo mismo pero solo en sus centros de CENTROS_POR_ROL.

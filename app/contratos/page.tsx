@@ -84,7 +84,8 @@ export type Contrato = {
 };
 
 const ROLES_GLOBALES = ["sistemas", "superadmin", "gerente", "gerente_ventas"];
-// Roles que ven los contratos de solo consulta: sin aprobar, editar, renovar ni crear.
+// Roles que ven la lista de contratos de solo consulta: sin aprobar, editar, renovar ni crear.
+// La Ejecutiva de Ventas lleva aparte los de sus propias cotizaciones (ver ContratosVentas).
 const ROLES_SOLO_CONSULTA = ["ejecutiva_ventas"];
 const CENTROS_SUGERIDOS = ["Bosques", "Punto 45", "San Telmo", "Puerta Bajío Piso 2", "Puerta Bajío Piso 8", "Stadium", "ILEVA"];
 
@@ -131,7 +132,8 @@ export default function ContratosPage() {
   }, [centro]);
 
   useEffect(() => {
-    if (!contratoIdDesdeUrl || abrioContratoDesdeUrl.current || contratos.length === 0) return;
+    // De solo consulta no se abre aquí: el suyo lo abre ContratosVentas.
+    if (!contratoIdDesdeUrl || abrioContratoDesdeUrl.current || contratos.length === 0 || soloConsulta) return;
     const match = contratos.find((c) => c.id === contratoIdDesdeUrl);
     if (!match) return;
     abrioContratoDesdeUrl.current = true;
@@ -668,7 +670,7 @@ export default function ContratosPage() {
           ← Regresar
         </Link>
         <p className="rep-title">Contratos</p>
-        <p className="rep-sub">{centro || "Selecciona un centro"}</p>
+        {miRol !== "ventas" && <p className="rep-sub">{centro || "Selecciona un centro"}</p>}
         {centrosDisponibles.length > 1 && (
           <div className="centro-selector">
             <select value={centro || ""} onChange={(e) => setCentro(e.target.value)}>
@@ -683,9 +685,17 @@ export default function ContratosPage() {
       </div>
 
       <div className="rep-content">
+        {miRol === "ejecutiva_ventas" && (
+          <>
+            <ContratosVentas contratoIdInicial={contratoIdDesdeUrl} soloPropios onCambio={() => centro && fetchTodo(centro)} />
+            <p className="panel-section-label" style={{ marginTop: 12 }}>
+              Todos los contratos de {centro} (solo consulta)
+            </p>
+          </>
+        )}
         {miRol === "ventas" ? (
-          // Ventas no administra contratos: ve los que le mandan a firma.
-          <ContratosVentas />
+          // Ventas: lleva los contratos de sus propias cotizaciones y firma los que le manda la administradora.
+          <ContratosVentas contratoIdInicial={contratoIdDesdeUrl} />
         ) : !centro ? (
           <div className="empty-card">Tu cuenta no tiene un centro asignado</div>
         ) : loading ? (

@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabaseAdmin";
 import { normalizarEmpresa } from "@/lib/empresa";
 import { rolPuede } from "@/lib/permisosApi";
+import { CENTROS_POR_ROL } from "@/lib/roles";
 import { mandarCorreoContrasena } from "@/lib/correoContrasena";
 import { origenPublico } from "@/lib/origenPublico";
 import { correoFicticio } from "@/lib/correoFicticio";
@@ -69,7 +70,25 @@ export async function POST(req: NextRequest) {
   const sinCorreo = body.sinCorreo === true;
   const emailBody = typeof body.email === "string" ? body.email.trim() : "";
 
-  const centro = miProfile.rol === "sistemas" || miProfile.rol === "superadmin" || miProfile.rol === "gerente" || miProfile.rol === "gerente_ventas" ? centroBody : miProfile.centro;
+  let centro = miProfile.rol === "sistemas" || miProfile.rol === "superadmin" || miProfile.rol === "gerente" || miProfile.rol === "gerente_ventas" ? centroBody : miProfile.centro;
+  // Ejecutiva de Ventas: en cualquiera de los centros de su rol (León).
+  if (miProfile.rol === "ejecutiva_ventas" && centroBody) {
+    if (!CENTROS_POR_ROL[miProfile.rol].includes(centroBody)) {
+      return NextResponse.json({ error: "No puedes dar de alta clientes en ese centro" }, { status: 403 });
+    }
+    centro = centroBody;
+  }
+  // Asesora de ventas que vende para varios centros: en cualquiera de los de su lista.
+  if (miProfile.rol === "ventas" && centroBody && centroBody !== miProfile.centro) {
+    const { data: permitido } = await createAdminClient()
+      .from("centros_permitidos")
+      .select("centro")
+      .eq("user_id", session.user.id)
+      .eq("centro", centroBody)
+      .maybeSingle();
+    if (!permitido) return NextResponse.json({ error: "No puedes dar de alta clientes en ese centro" }, { status: 403 });
+    centro = centroBody;
+  }
 
   if (!nombre || (!emailBody && !sinCorreo) || !centro) {
     return NextResponse.json({ error: "Faltan datos obligatorios (nombre, correo, centro)" }, { status: 400 });

@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/client";
 import MapaConPines from "./MapaConPines";
 import Link from "next/link";
 import { CENTROS_POR_ROL } from "@/lib/roles";
+import { centrosDeVendedora } from "@/lib/centrosVentas";
 
 // Operaciones necesita moverse entre todos los centros para poder subir el
 // layout de cada uno (es quien registra los planos), igual que ya puede
@@ -53,8 +54,10 @@ export default function MapaOficinasPage() {
     if (!user) return;
     const { data: profile } = await supabase.from("profiles").select("rol, centro").eq("id", user.id).single();
     setRol(profile?.rol || "");
-    if (ROLES_GLOBALES.includes(profile?.rol || "")) {
-      const lista = CENTROS_POR_ROL[profile?.rol || ""] || CENTROS_SUGERIDOS;
+    // Asesora y Ejecutiva de Ventas: eligen entre sus centros.
+    const centrosVentas = await centrosDeVendedora(supabase, profile?.rol, user.id);
+    if (ROLES_GLOBALES.includes(profile?.rol || "") || centrosVentas.length > 1) {
+      const lista = centrosVentas.length > 1 ? centrosVentas : CENTROS_POR_ROL[profile?.rol || ""] || CENTROS_SUGERIDOS;
       setCentrosDisponibles(lista);
       const { data: conPlano } = await supabase.from("mapa_oficinas").select("centro").in("centro", lista).not("imagen_url", "is", null);
       const listos = (conPlano || []).map((m) => m.centro as string);
