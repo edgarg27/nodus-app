@@ -69,6 +69,7 @@ type Cliente = {
 // cotizar, nunca para ligar cliente_id.
 type ProspectoBusqueda = {
   id: string;
+  centro: string | null;
   nombre: string;
   telefono: string | null;
   email: string | null;
@@ -166,6 +167,28 @@ function round2(n: number) {
   return Math.round(n * 100) / 100;
 }
 
+const LABEL_DETALLE_MEDIO: Record<string, string> = {
+  Teléfono: "Número de teléfono",
+  "Redes sociales": "Usuario / red social",
+  Bot: "Canal del bot (WhatsApp, Facebook, Instagram…)",
+  Referido: "Quién lo refirió",
+  "Página web": "Página o formulario",
+  Otro: "Especifica",
+};
+
+// El detalle del medio se guarda pegado al final de "Observaciones" (ver observacionesConDetalle). Al
+// cotizar otra opción se separa, para que no se repita al volver a guardar.
+function separarDetalleContacto(medio: string | null, observaciones: string | null) {
+  const texto = observaciones || "";
+  const marca = `${LABEL_DETALLE_MEDIO[medio || ""] || "Contacto"}: `;
+  const i = texto.lastIndexOf(marca);
+  if (i === 0) return { observaciones: "", detalle: texto.slice(marca.length) };
+  if (i > 0 && texto.slice(0, i).endsWith(" · ")) {
+    return { observaciones: texto.slice(0, i - 3), detalle: texto.slice(i + marca.length) };
+  }
+  return { observaciones: texto, detalle: "" };
+}
+
 export default function CotizarForm({
   centro,
   clientePreseleccionadoId,
@@ -182,6 +205,8 @@ export default function CotizarForm({
   prospectoEmailPreseleccionado,
   prospectoInteresPreseleccionado,
   prospectoRfcPreseleccionado,
+  otraOpcion,
+  centrosProspectos,
   permiteRenovacion = true,
 }: {
   centro: string;
@@ -204,6 +229,10 @@ export default function CotizarForm({
   prospectoEmailPreseleccionado?: string;
   prospectoInteresPreseleccionado?: string;
   prospectoRfcPreseleccionado?: string;
+  // "Cotizar otra opción": datos de contacto de una cotización anterior que no vienen del prospecto.
+  otraOpcion?: { medio: string | null; observaciones: string | null; tipoProspecto: string | null; personas: number | null };
+  // Centros en los que se buscan prospectos (los de quien cotiza). Sin esto, solo el centro elegido.
+  centrosProspectos?: string[];
   // false para quien no puede modificar contratos (Ejecutiva de Ventas): sin
   // esto la renovación "se guardaba" pero la base la rechazaba sin avisar.
   permiteRenovacion?: boolean;
@@ -257,8 +286,9 @@ export default function CotizarForm({
       supabase.from("coffee_break_paquetes").select("*").eq("activo", true).order("numero", { ascending: true }),
       supabase
         .from("prospectos")
-        .select("id, nombre, telefono, email, interes, medio, rfc")
-        .eq("centro", centro)
+        .select("id, nombre, telefono, email, interes, medio, rfc, centro")
+        // El prospecto puede haberse registrado en otro centro del que ahora le interesa.
+        .in("centro", centrosProspectos?.length ? centrosProspectos : [centro])
         .order("created_at", { ascending: false }),
     ]);
     setClientes(clisRes.data || []);
@@ -763,8 +793,15 @@ export default function CotizarForm({
   // precarga nombre/teléfono/correo en sus campos reales de "Datos
   // comerciales" — Observaciones solo se usa para el interés, que no tiene
   // campo propio.
-  const observacionesProspecto = prospectoInteresPreseleccionado ? `Interés: ${prospectoInteresPreseleccionado}` : "";
-  const [tipoProspecto, setTipoProspecto] = useState(prospectoNombrePreseleccionado ? "Nuevo" : "");
+  const anterior = otraOpcion ? separarDetalleContacto(otraOpcion.medio, otraOpcion.observaciones) : null;
+  const observacionesProspecto = anterior
+    ? anterior.observaciones
+    : prospectoInteresPreseleccionado
+    ? `Interés: ${prospectoInteresPreseleccionado}`
+    : "";
+  const [tipoProspecto, setTipoProspecto] = useState(
+    otraOpcion ? otraOpcion.tipoProspecto || "" : prospectoNombrePreseleccionado ? "Nuevo" : ""
+  );
   // Persona física/moral y razón social se piden hasta que se acepta la
   // cotización (ver ModalDatosFiscales.tsx), no aquí.
   const [rfc, setRfc] = useState(prospectoRfcPreseleccionado || "");
@@ -773,22 +810,17 @@ export default function CotizarForm({
   const [correoContesta, setCorreoContesta] = useState(prospectoEmailPreseleccionado || "");
   const [observaciones, setObservaciones] = useState(observacionesProspecto);
   const [tipoCotizacionVenta, setTipoCotizacionVenta] = useState<"Reserva" | "Contrato" | "">("");
-  const [medioContacto, setMedioContacto] = useState("");
+  const [medioContacto, setMedioContacto] = useState(
+    otraOpcion?.medio && MEDIOS_CONTACTO.includes(otraOpcion.medio) ? otraOpcion.medio : ""
+  );
   // Dato específico del medio de contacto elegido (el usuario/perfil si son
   // Redes sociales, quién refirió si es Referido, etc.) — no tiene columna
   // propia en cotizaciones_comerciales, se agrega como texto a
   // "Observaciones" al guardar. Cuando el medio es "Teléfono" NO se usa
   // este campo — se pediría el mismo número dos veces, así que se
   // reutiliza directamente el campo "Teléfono" de abajo (telefonoContesta).
-  const [detalleMedioContacto, setDetalleMedioContacto] = useState("");
-  const labelDetalleMedioContacto: Record<string, string> = {
-    Teléfono: "Número de teléfono",
-    "Redes sociales": "Usuario / red social",
-    Bot: "Canal del bot (WhatsApp, Facebook, Instagram…)",
-    Referido: "Quién lo refirió",
-    "Página web": "Página o formulario",
-    Otro: "Especifica",
-  };
+  const [detalleMedioContacto, setDetalleMedioContacto] = useState(anterior?.detalle || "");
+  const labelDetalleMedioContacto = LABEL_DETALLE_MEDIO;
   const detalleContactoEfectivo = medioContacto === "Teléfono" ? telefonoContesta : detalleMedioContacto;
 
   function observacionesConDetalle() {
@@ -797,7 +829,7 @@ export default function CotizarForm({
       : "";
     return [observaciones.trim(), detalle].filter(Boolean).join(" · ") || null;
   }
-  const [numeroPersonas, setNumeroPersonas] = useState("");
+  const [numeroPersonas, setNumeroPersonas] = useState(otraOpcion?.personas ? String(otraOpcion.personas) : "");
   // Solo aplica a la renovación de un contrato que ya existía — el % de
   // incremento no debe pedirse en una cotización nueva.
   const [esRenovacion, setEsRenovacion] = useState(false);
@@ -1255,7 +1287,13 @@ export default function CotizarForm({
   // navega a /dashboard al terminar (para ver la oficina ya ocupada), pero
   // antes se quedaba sin avisar nada — ahora se muestra la misma pantalla
   // de "¡Listo!" hasta que el staff le da clic a "Ir al dashboard".
-  const [espacioResultado, setEspacioResultado] = useState<{ mensaje: string; aviso?: string } | null>(null);
+  const [espacioResultado, setEspacioResultado] = useState<{
+    mensaje: string;
+    aviso?: string;
+    // Para el botón "Cotizar otra opción".
+    cotizacionId?: string;
+    nombre?: string;
+  } | null>(null);
 
   function continuarDespuesDeEspacio() {
     onRegistrado();
@@ -1357,7 +1395,7 @@ export default function CotizarForm({
     const { data: cotizacion, error: cotError } = await supabase.from("cotizaciones_comerciales").insert({
       centro,
       cliente_id: clienteIdEfectivo,
-      prospecto_id: prospectoIdPreseleccionado || null,
+      prospecto_id: prospectoSeleccionadoId || null,
       // Quién hizo la cotización: así el reporte de ventas por medio sabe quién vendió.
       created_by: (await supabase.auth.getUser()).data.user?.id || null,
       // Persona física/moral y razón social ya no se piden al cotizar: se
@@ -1743,7 +1781,7 @@ export default function CotizarForm({
       .insert({
         centro,
         cliente_id: clienteIdEfectivo,
-        prospecto_id: prospectoIdPreseleccionado || null,
+        prospecto_id: prospectoSeleccionadoId || null,
         // Quién hizo la cotización: así el reporte de ventas por medio sabe quién vendió.
         created_by: (await supabase.auth.getUser()).data.user?.id || null,
         // Persona física/moral y razón social ya no se piden al cotizar: se
@@ -2059,6 +2097,9 @@ export default function CotizarForm({
       aviso: avisoArchivo
         ? `La venta y el contrato sí se guardaron, pero no se generó el archivo (${avisoArchivo}), así que no aparecerá en Cotizaciones. No la vuelvas a hacer, porque se duplicaría: avisa a sistemas.`
         : undefined,
+      // Al cambiarle el espacio a un cliente no hay otra opción que ofrecer: su contrato ya quedó.
+      cotizacionId: avisoArchivo || esCambioDeEspacio ? undefined : cotizacion.id,
+      nombre: cliente ? cliente.nombre : nombreContesta.trim(),
     });
     // Antes navegaba sola a los 2.2s — ahora se queda visible hasta que el
     // staff le dé clic al botón, para no perderse la pantalla si tardó en
@@ -2154,7 +2195,20 @@ export default function CotizarForm({
               {espacioResultado.aviso}
             </p>
           )}
-          <button className="invitado-exito-btn" onClick={continuarDespuesDeEspacio}>
+          {espacioResultado.cotizacionId && (
+            <button
+              className="invitado-exito-btn"
+              style={{ marginBottom: 10 }}
+              onClick={() => router.push(`/registrar-plan?otraOpcion=${espacioResultado.cotizacionId}`)}
+            >
+              + Cotizar otra opción{espacioResultado.nombre ? ` para ${espacioResultado.nombre}` : ""}
+            </button>
+          )}
+          <button
+            className="invitado-exito-btn"
+            style={espacioResultado.cotizacionId ? { background: "transparent", color: "#0d1b3e", boxShadow: "none" } : undefined}
+            onClick={continuarDespuesDeEspacio}
+          >
             Ir al dashboard
           </button>
         </div>
@@ -2350,6 +2404,7 @@ export default function CotizarForm({
                     >
                       <span style={{ fontWeight: 600, color: "#1a1a1a" }}>{p.nombre}</span>
                       <span style={{ display: "block", fontSize: 11, color: "#888" }}>
+                        {(centrosProspectos?.length || 0) > 1 && p.centro ? `${p.centro} · ` : ""}
                         {p.telefono || ""} {p.email ? `· ${p.email}` : ""} {p.interes ? `· ${p.interes}` : ""}
                       </span>
                     </button>
