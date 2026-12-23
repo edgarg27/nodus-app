@@ -127,6 +127,8 @@ const RUTAS_EJECUTIVA_VENTAS = [
   "/sala-juntas",
   "/mapa-oficinas",
   "/tours",
+  // Planes: solo consulta (crear/editar es de gerencia, app/paquetes/page.tsx).
+  "/paquetes",
   "/experiencia-cliente",
   // Reporta como un cliente: la misma pantalla de Soporte, no la de Tickets del staff.
   "/soporte",

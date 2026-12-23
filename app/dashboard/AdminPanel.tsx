@@ -1510,6 +1510,11 @@ export default function AdminPanel({
                 <img src="/icons/tours.png" alt="" className="modulo-icon icon-img-32" />
                 <span className="modulo-name">Tours</span>
               </Link>
+              <Link className="modulo-card" href="/paquetes">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/icons/planes.png" alt="" className="modulo-icon icon-img-32" />
+                <span className="modulo-name">Planes</span>
+              </Link>
               <Link className="modulo-card" href="/expedientes">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src="/icons/expediente-clientes.svg" alt="" className="modulo-icon icon-img-32" />
