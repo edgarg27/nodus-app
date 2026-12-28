@@ -68,7 +68,7 @@ export default function BitacoraPage() {
     if (desde) q = q.gte("creado_en", `${desde}T00:00:00`);
     if (hasta) q = q.lte("creado_en", `${hasta}T23:59:59.999`);
     if (busquedaActiva) {
-      const t = busquedaActiva.replace(/[%,]/g, " ").trim();
+      const t = busquedaActiva.replace(/[%,()*:\\]/g, " ").trim();
       if (t) q = q.or(`cliente_nombre.ilike.%${t}%,folio.ilike.%${t}%,actor_nombre.ilike.%${t}%`);
     }
 
@@ -111,7 +111,7 @@ export default function BitacoraPage() {
     if (desde) q = q.gte("creado_en", `${desde}T00:00:00`);
     if (hasta) q = q.lte("creado_en", `${hasta}T23:59:59.999`);
     if (busquedaActiva) {
-      const t = busquedaActiva.replace(/[%,]/g, " ").trim();
+      const t = busquedaActiva.replace(/[%,()*:\\]/g, " ").trim();
       if (t) q = q.or(`cliente_nombre.ilike.%${t}%,folio.ilike.%${t}%,actor_nombre.ilike.%${t}%`);
     }
     const { data } = await q;
