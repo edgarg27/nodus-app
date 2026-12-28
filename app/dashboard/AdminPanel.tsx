@@ -10,6 +10,7 @@ import { pedirLinkFirmado } from "@/lib/storage";
 import { exportarExcel } from "@/lib/exportExcel";
 import { CarruselDestacados, fetchBannersPromocionales, type BannerDestacado } from "@/app/components/CarruselBanners";
 import { CENTROS_POR_ROL, esSuperadmin, labelRol } from "@/lib/roles";
+import { contarPorAtender, revisaActividades } from "@/lib/actividadesCentro";
 import { rolPuede } from "@/lib/permisosApi";
 import {
   CAMPOS_DOMICILIO_FISCAL,
@@ -343,6 +344,7 @@ export default function AdminPanel({
     fetchBannersLogros();
     if (rol === "sistemas") fetchUltimosTicketsSistemas();
     if (rol === "ventas") fetchContratosPorSubir();
+    if (rol === "admin" || revisaActividades(rol)) contarPorAtender(supabase, rol, centro || null).then(setDecoracionesPorAtender);
     if (rol === "mantenimiento") fetchMapaLeonListo();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -383,6 +385,9 @@ export default function AdminPanel({
       window.history.replaceState(null, "", window.location.pathname);
     }
   }, []);
+
+  // Decoraciones: lo que le falta subir a este centro o, para Atención al Cliente, lo que falta revisar.
+  const [decoracionesPorAtender, setDecoracionesPorAtender] = useState(0);
 
   // Ventas: contratos que la administradora le mandó a firma y aún no tienen la versión firmada.
   const [contratosPorSubir, setContratosPorSubir] = useState(0);
@@ -1054,11 +1059,9 @@ export default function AdminPanel({
               : rol === "operaciones"
               ? // Operaciones es una sola cuenta: la de la arquitecta.
                 "Hola, Arqui"
-              : rol === "atencion_cliente"
-              ? "Panel de Atención al Cliente"
               : rol === "diseno"
               ? "Panel de Diseño"
-              : rol === "ventas" || rol === "gerente_ventas" || rol === "cobranza" || rol === "ejecutiva_ventas" || rol === "mantenimiento"
+              : rol === "ventas" || rol === "gerente_ventas" || rol === "cobranza" || rol === "ejecutiva_ventas" || rol === "mantenimiento" || rol === "atencion_cliente"
               ? nombre.trim()
                 ? `Hola, ${nombre.trim().split(/\s+/)[0]}`
                 : "Hola"
@@ -1903,6 +1906,16 @@ export default function AdminPanel({
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src="/icons/calendario-eventos.png" alt="" className="modulo-icon icon-img-32" />
                   <span className="modulo-name">Calendario de Eventos</span>
+                </Link>
+              ) },
+              { grupo: 2, ver: rol === "admin" || revisaActividades(rol), key: "decoraciones", tarjeta: (
+                <Link className="modulo-card" href="/decoraciones">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src="/icons/eventos.png" alt="" className="modulo-icon icon-img-32" />
+                  <span className="modulo-name">
+                    Decoraciones
+                    {decoracionesPorAtender > 0 ? ` (${decoracionesPorAtender} ${rol === "admin" ? "por hacer" : "por revisar"})` : ""}
+                  </span>
                 </Link>
               ) },
               { grupo: 2, ver: rol === "diseno", key: "eventos-diseno", tarjeta: (

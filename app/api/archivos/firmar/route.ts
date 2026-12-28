@@ -23,6 +23,7 @@ const BUCKETS_PERMITIDOS = new Set([
   "propuestas-layout",
   "cotizaciones-proveedores",
   "reparaciones",
+  "actividades-centro",
 ]);
 
 type Admin = ReturnType<typeof createAdminClient>;

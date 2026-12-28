@@ -379,6 +379,8 @@ function TabCalendario({
 
 // ============================= Cumpleaños =============================
 
+const EQUIPO_NODUS = "Equipo Nodus";
+
 function TabCumpleanos({
   contactos,
   empresasDisponibles,
@@ -448,37 +450,33 @@ function TabCumpleanos({
 
       {mostrarForm && (
         <form className="form-card" onSubmit={guardar}>
-          {empresasDisponibles.length === 0 ? (
-            <p style={{ fontSize: 13, color: "#A32D2D" }}>
-              Todavía no hay ninguna empresa capturada en este centro — da de alta un cliente desde /alta-cliente primero.
-            </p>
-          ) : (
-            <>
-              <p className="sub-label">Empresa</p>
-              <select value={form.empresa} onChange={(e) => setForm({ ...form, empresa: e.target.value })}>
-                <option value="">Selecciona una empresa</option>
-                {empresasDisponibles.map((emp) => (
-                  <option key={emp} value={emp}>
-                    {emp}
-                  </option>
-                ))}
-              </select>
-              <p className="sub-label">Nombre</p>
-              <input value={form.nombre} onChange={(e) => setForm({ ...form, nombre: e.target.value })} />
-              <p className="sub-label">Fecha de nacimiento</p>
-              <input
-                type="date"
-                value={form.fecha_nacimiento}
-                onChange={(e) => setForm({ ...form, fecha_nacimiento: e.target.value })}
-              />
-              <p className="sub-label">Correo (opcional)</p>
-              <input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
-              {error && <p style={{ color: "#A32D2D", fontSize: 13 }}>{error}</p>}
-              <button className={"btn-enviar" + (guardando ? " sending" : "")} type="submit" disabled={guardando}>
-                <span className="btn-enviar-text">+ Guardar contacto</span>
-              </button>
-            </>
-          )}
+          <p className="sub-label">Empresa</p>
+          <select value={form.empresa} onChange={(e) => setForm({ ...form, empresa: e.target.value })}>
+            <option value="" hidden>
+              Selecciona una empresa
+            </option>
+            {/* Cumpleaños del personal del centro, no de un cliente. */}
+            <option value={EQUIPO_NODUS}>{EQUIPO_NODUS}</option>
+            {empresasDisponibles.map((emp) => (
+              <option key={emp} value={emp}>
+                {emp}
+              </option>
+            ))}
+          </select>
+          <p className="sub-label">Nombre</p>
+          <input value={form.nombre} onChange={(e) => setForm({ ...form, nombre: e.target.value })} />
+          <p className="sub-label">Fecha de nacimiento</p>
+          <input
+            type="date"
+            value={form.fecha_nacimiento}
+            onChange={(e) => setForm({ ...form, fecha_nacimiento: e.target.value })}
+          />
+          <p className="sub-label">Correo (opcional)</p>
+          <input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+          {error && <p style={{ color: "#A32D2D", fontSize: 13 }}>{error}</p>}
+          <button className={"btn-enviar" + (guardando ? " sending" : "")} type="submit" disabled={guardando}>
+            <span className="btn-enviar-text">+ Guardar contacto</span>
+          </button>
         </form>
       )}
 

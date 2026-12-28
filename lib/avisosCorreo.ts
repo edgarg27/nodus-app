@@ -60,4 +60,5 @@ export const LINK = {
   reservaciones: `${SITIO}/reservaciones?tab=mis`,
   centro: `${SITIO}/sala-juntas`,
   reparaciones: `${SITIO}/reparaciones`,
+  decoraciones: `${SITIO}/decoraciones`,
 };
