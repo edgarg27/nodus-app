@@ -11243,9 +11243,9 @@ a.stat-card {
    Temas de temporada (se activan solos por fecha cada año).
    - Navidad (15–25 dic): clase `navidad` + nieve `.snow-canvas` + gorro de Santa.
    - Año Nuevo (28 dic–5 ene): clase `anio-nuevo` + fuegos `.fireworks-canvas`
-     + gorrito de fiesta.
-   Lo monta app/components/Temporada.tsx; los gorros se dibujan por CSS sobre
-   los avatares de perfil del header y las listas.
+     + copa de champagne en los avatares.
+   Lo monta app/components/Temporada.tsx; el gorro (Navidad) y la copa (Año
+   Nuevo) se dibujan por CSS sobre los avatares del header y las listas.
    ======================================================================= */
 .snow-canvas,
 .fireworks-canvas {
@@ -11322,7 +11322,7 @@ body.navidad .login-logo-wrap::after {
   left: 24px;
 }
 
-/* ---- Año Nuevo: gorrito de fiesta (mismo mecanismo que el de Santa) ---- */
+/* ---- Año Nuevo: copa de champagne (como brindando) en avatares y logo ---- */
 body.anio-nuevo .panel-avatar,
 body.anio-nuevo .cli-avatar,
 body.anio-nuevo .cliente-avatar {
@@ -11337,39 +11337,40 @@ body.anio-nuevo .login-logo-wrap::after {
   content: "";
   position: absolute;
   background-repeat: no-repeat;
-  background-position: center bottom;
+  background-position: center;
   background-size: contain;
-  background-image: url("/icons/gorro-anionuevo.png");
+  background-image: url("/icons/copa-anionuevo.png");
   filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.25));
   pointer-events: none;
   z-index: 3;
+  transform-origin: bottom left;
 }
 
-/* El icono es cuadrado (lleva serpentín), así que las cajas son más altas. */
-body.anio-nuevo .panel-avatar::after {
-  width: 50px;
-  height: 50px;
-  top: -34px;
-  left: 4px;
-}
-
-body.anio-nuevo .cli-avatar::after {
-  width: 58px;
-  height: 58px;
-  top: -40px;
-  left: 4px;
-}
-
+/* La copa es alta y angosta: la base queda en la baja-derecha del avatar y
+   el tazón se levanta hacia la derecha (como un brindis). */
+body.anio-nuevo .cli-avatar::after,
 body.anio-nuevo .cliente-avatar::after {
-  width: 48px;
-  height: 48px;
-  top: -30px;
-  left: 2px;
+  width: 27px;
+  height: 52px;
+  left: 22px;
+  bottom: 0;
+  transform: rotate(32deg);
 }
 
-body.anio-nuevo .login-logo-wrap::after {
-  width: 48px;
-  height: 48px;
-  top: -40px;
+/* Header: el avatar es más chico (38px). */
+body.anio-nuevo .panel-avatar::after {
+  width: 22px;
+  height: 44px;
   left: 18px;
+  bottom: -1px;
+  transform: rotate(28deg);
+}
+
+/* Logo del login. */
+body.anio-nuevo .login-logo-wrap::after {
+  width: 30px;
+  height: 58px;
+  left: 34px;
+  bottom: 4px;
+  transform: rotate(30deg);
 }
