@@ -224,7 +224,7 @@ function AltaClienteInner() {
     if (centro)
       supabase
         .from("oficinas")
-        .select("id, numero, tipo, estado")
+        .select("id, numero, tipo, estado, compartida")
         .eq("centro", centro)
         .then(({ data }) =>
           setOficinas(

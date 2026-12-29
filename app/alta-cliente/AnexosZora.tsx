@@ -51,7 +51,7 @@ export type Anexos = {
   estadoFacturas: "" | "pagada" | "pendiente";
 };
 
-export type Oficina = { id: string; numero: string | null; tipo: string | null; estado: string | null };
+export type Oficina = { id: string; numero: string | null; tipo: string | null; estado: string | null; compartida?: boolean | null };
 
 export const ANEXOS_VACIOS: Anexos = {
   contrato: {
@@ -311,8 +311,9 @@ export default function AnexosZora({
                     {oficinas
                       .filter((o) => tipoServicioDeOficina(o.tipo) === c.tipo_servicio)
                       .map((o) => (
-                        <option key={o.id} value={o.id} disabled={o.estado === "ocupada"}>
-                          {o.numero || "Oficina"} {o.tipo ? `· ${o.tipo}` : ""} {o.estado === "ocupada" ? "· ocupada" : ""}
+                        <option key={o.id} value={o.id} disabled={o.estado === "ocupada" && !o.compartida}>
+                          {o.numero || "Oficina"} {o.tipo ? `· ${o.tipo}` : ""}
+                          {o.compartida ? " · compartido" : o.estado === "ocupada" ? " · ocupada" : ""}
                         </option>
                       ))}
                   </select>
