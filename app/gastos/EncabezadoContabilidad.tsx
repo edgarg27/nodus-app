@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import AvisosPush from "@/app/components/AvisosPush";
+import BannerAnioNuevo from "@/app/components/BannerAnioNuevo";
 import { AVISOS_POR_ROL } from "@/lib/avisosPorRol";
 import { labelRol } from "@/lib/roles";
 
@@ -56,7 +57,8 @@ export default function EncabezadoContabilidad({
         <p className="panel-header-title">{primerNombre ? `Hola, ${primerNombre}` : "Hola"}</p>
         <p className="panel-header-sub">Nodus Flex Center · Gastos de todos los centros</p>
       </div>
-      <div style={{ display: "flex", gap: 8, alignItems: "flex-start" }}>
+      <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+        <BannerAnioNuevo />
         <div style={{ position: "relative" }}>
           <button className={"notif-bell" + (sinLeer > 0 ? " notif-bell-ring" : "")} onClick={() => setMenuNotif((v) => !v)} title="Notificaciones">
             <svg className="notif-bell-svg" viewBox="0 0 448 512" xmlns="http://www.w3.org/2000/svg">

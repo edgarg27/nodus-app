@@ -11374,3 +11374,32 @@ body.anio-nuevo .login-logo-wrap::after {
   bottom: 4px;
   transform: rotate(30deg);
 }
+
+/* Banner "Happy New Year" en el header del panel (lo monta BannerAnioNuevo,
+   solo del 28 dic al 5 ene). La animación trae fondo negro; con
+   mix-blend-mode: screen el negro se funde con el header navy y solo quedan
+   el texto y el logo brillando. */
+.hny-banner {
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+  flex-shrink: 0;
+  /* Fondo navy propio (igual al del header) + isolation: así el `screen` del
+     gif se mezcla SIEMPRE contra este navy y el negro desaparece, sin depender
+     del fondo que quede detrás del banner. */
+  background: #0d1b3e;
+  isolation: isolate;
+  border-radius: 8px;
+}
+.hny-banner img {
+  height: 44px;
+  width: auto;
+  display: block;
+  mix-blend-mode: screen;
+}
+/* En pantallas angostas el header va apretado: ocultamos el banner. */
+@media (max-width: 640px) {
+  .hny-banner {
+    display: none;
+  }
+}

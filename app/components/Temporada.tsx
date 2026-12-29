@@ -18,7 +18,7 @@ import { usePathname } from "next/navigation";
  */
 type Tema = "navidad" | "anio-nuevo";
 
-function temaActivo(d: Date): Tema | null {
+export function temaActivo(d: Date): Tema | null {
   const mes = d.getMonth(); // 0 = enero, 11 = diciembre
   const dia = d.getDate();
   if (mes === 11 && dia >= 15 && dia <= 25) return "navidad"; // 15–25 dic
