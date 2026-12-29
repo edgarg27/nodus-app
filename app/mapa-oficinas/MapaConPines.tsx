@@ -53,11 +53,13 @@ export default function MapaConPines({
   imagenUrl,
   puedeEditar,
   puedeCotizar = true,
+  puedeAgregarCliente = false,
 }: {
   centro: string;
   imagenUrl: string;
   puedeEditar: boolean;
   puedeCotizar?: boolean;
+  puedeAgregarCliente?: boolean;
 }) {
   const supabase = createClient();
   const imgRef = useRef<HTMLImageElement>(null);
@@ -416,6 +418,7 @@ export default function MapaConPines({
           centro={centro}
           oficinas={oficinas}
           oficinaIdInicial={oficinaParaModal}
+          puedeAgregarCliente={puedeAgregarCliente}
           onClose={() => setModalAbierto(false)}
           puedeCotizar={puedeCotizar}
         />
