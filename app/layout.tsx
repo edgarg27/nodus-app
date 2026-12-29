@@ -3,7 +3,7 @@ import type { Viewport } from "next";
 import PwaInstalar from "./components/PwaInstalar";
 import SelectorCentro from "./components/SelectorCentro";
 import AppNativa from "./components/AppNativa";
-import Navidad from "./components/Navidad";
+import Temporada from "./components/Temporada";
 
 export const metadata = {
   title: "Nodus",
@@ -30,7 +30,7 @@ export default function RootLayout({
         {children}
         <PwaInstalar />
         <AppNativa />
-        <Navidad />
+        <Temporada />
       </body>
     </html>
   );
