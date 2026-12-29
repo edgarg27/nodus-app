@@ -9,6 +9,7 @@ import { descargarDayPassPdf, linkWhatsApp } from "@/lib/dayPassPdf";
 import { pedirLinkFirmado } from "@/lib/storage";
 import { exportarExcel, exportarExcelPorCentro } from "@/lib/exportExcel";
 import FileDropzone from "../soporte/FileDropzone";
+import BannerAnioNuevo from "@/app/components/BannerAnioNuevo";
 import QRCode from "qrcode";
 import { CENTROS_POR_ROL, esRolOperaciones, esVendedora, labelRol } from "@/lib/roles";
 import { hoyMexicoISO, fechaLocal } from "@/lib/fechaMexico";
@@ -2502,7 +2503,8 @@ export default function CentroPanel({
             </div>
           )}
         </div>
-        <div style={{ display: "flex", gap: 8, alignItems: "flex-start" }}>
+        <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+          <BannerAnioNuevo />
           <div style={{ position: "relative" }}>
             <button
               className={"notif-bell" + (notifsSinLeer > 0 ? " notif-bell-ring" : "")}

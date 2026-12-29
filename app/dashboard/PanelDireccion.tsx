@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { fetchBannersPromocionales, type BannerDestacado } from "@/app/components/CarruselBanners";
+import BannerAnioNuevo from "@/app/components/BannerAnioNuevo";
 import type { DatosDireccion } from "./datosDireccion";
 import SeccionCartera from "./direccion/SeccionCartera";
 import SeccionFinanzas from "./direccion/SeccionFinanzas";
@@ -102,7 +103,9 @@ export default function PanelDireccion({
             Nodus Flex Center · {centro === "todos" ? "Todos los centros" : centro}
           </p>
         </div>
-        <div style={{ position: "relative" }}>
+        <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
+          <BannerAnioNuevo />
+          <div style={{ position: "relative" }}>
           <button className="panel-avatar" onClick={() => setMenuAbierto((v) => !v)} title="Opciones de cuenta">
             {(nombre.trim()[0] || "?").toUpperCase()}
           </button>
@@ -118,6 +121,7 @@ export default function PanelDireccion({
               </div>
             </>
           )}
+          </div>
         </div>
       </div>
 

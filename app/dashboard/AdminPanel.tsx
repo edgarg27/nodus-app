@@ -3,6 +3,7 @@
 import { soltarDispositivoNativo } from "@/lib/appNativa";
 import AvisoContratoVentas from "./AvisoContratoVentas";
 import AvisosPush from "@/app/components/AvisosPush";
+import BannerAnioNuevo from "@/app/components/BannerAnioNuevo";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -1178,7 +1179,8 @@ export default function AdminPanel({
             Nodus Flex Center{!esGlobal && centro ? ` · ${centro}` : ""}
           </p>
         </div>
-        <div style={{ display: "flex", gap: 8, alignItems: "flex-start" }}>
+        <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+          <BannerAnioNuevo />
           <div style={{ position: "relative" }}>
             <button
               className={"notif-bell" + (notifsSinLeer > 0 ? " notif-bell-ring" : "")}
