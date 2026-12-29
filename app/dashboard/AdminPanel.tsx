@@ -31,6 +31,15 @@ import { AVISOS_POR_ROL, AVISOS_PROPIOS, avisoEsParaRol } from "@/lib/avisosPorR
 import { espaciosDeClientes } from "@/lib/coworking";
 import { cambiarCentroActivo } from "@/lib/cambiarCentro";
 import { urlDeAviso } from "@/lib/urlDeAviso";
+import AnexosZora, {
+  ANEXOS_VACIOS,
+  guardarAnexos,
+  hayAnexos,
+  validarAnexos,
+  type Anexos,
+  type Oficina as OficinaAnexo,
+  type ResultadoAnexos,
+} from "@/app/alta-cliente/AnexosZora";
 import Link from "next/link";
 
 // Cuentas de superadmin/gerente a las que el encabezado saluda con "Bienvenida"
@@ -80,6 +89,8 @@ type Factura = {
   monto: number;
   fecha_vencimiento: string;
   estado: string;
+  // Origen: 'facturapi_auto' = timbrada por la app; 'cfdi_import' = CFDI subido a mano (ZORA).
+  fuente?: string | null;
 };
 
 type Voucher = {
@@ -93,6 +104,21 @@ type Voucher = {
 };
 
 type Notificacion = { id: string; tipo: string; centro: string | null; categoria: string | null; mensaje: string; leida: boolean; created_at: string };
+
+// Etiqueta para lo que se subió a mano (migración ZORA) y no se generó desde la app.
+const ESTILO_TAG_MANUAL = {
+  display: "inline-block",
+  marginTop: 4,
+  fontSize: 11,
+  fontWeight: 600,
+  color: "#854F0B",
+  background: "#FAEEDA",
+  borderRadius: 6,
+  padding: "2px 7px",
+} as const;
+const TEXTO_SUBIDO_MANUAL = "⬆ Subido a mano · no se generó desde la app";
+// Las facturas con estas fuentes se trajeron de fuera (no las timbró la app).
+const FUENTES_FACTURA_MANUAL = ["cfdi_import", "contpaq", "portal_sat"];
 
 const ESTATUS_CONTRATO_LABEL: Record<string, { label: string; bg: string; color: string }> = {
   pre_aprobado: { label: "⏳ Pre-aprobado", bg: "#FAEEDA", color: "#854F0B" },
@@ -111,6 +137,8 @@ type ContratoResumen = {
   archivo_url: string | null;
   oficina_id: string | null;
   paquete_id: string | null;
+  // Origen: 'app' = generado desde la app; 'zora_import' = contrato subido a mano (ZORA).
+  fuente?: string | null;
   // Resueltos aparte (oficinas / paquetes) para mostrar qué renta.
   espacio?: string | null;
   paquete?: string | null;
@@ -254,6 +282,17 @@ export default function AdminPanel({
   }
   const [vouchersCliente, setVouchersCliente] = useState<Voucher[]>([]);
   const [contratosCliente, setContratosCliente] = useState<ContratoResumen[]>([]);
+
+  // Anexar historial de ZORA desde el modal de "Editar cliente": facturas (CFDI ya
+  // timbrados) y, si el cliente no tiene contrato, también el contrato. Quedan marcados
+  // como subidos a mano (facturas: fuente 'cfdi_import'; contrato: fuente 'zora_import').
+  const [anexarAbierto, setAnexarAbierto] = useState(false);
+  const [anexos, setAnexos] = useState<Anexos>(ANEXOS_VACIOS);
+  const [oficinasAnexar, setOficinasAnexar] = useState<OficinaAnexo[]>([]);
+  const [guardandoAnexos, setGuardandoAnexos] = useState(false);
+  const [errorAnexos, setErrorAnexos] = useState("");
+  const [resultadoAnexos, setResultadoAnexos] = useState<ResultadoAnexos | null>(null);
+
   // user_id → espacios de sus contratos vigentes (ej. ["Oficina 3"]).
   // profiles.numero_oficina casi nunca se llena al dar de alta, así que la
   // oficina se toma del contrato cuando el perfil no la trae.
@@ -660,31 +699,39 @@ export default function AdminPanel({
     setEditandoPago(false);
     setMensajeAcceso(null);
     setNuevaPassword("");
+    setAnexarAbierto(false);
+    setAnexos(ANEXOS_VACIOS);
+    setOficinasAnexar([]);
+    setErrorAnexos("");
+    setResultadoAnexos(null);
     setClienteSeleccionado(cliente);
     setLoadingDetalle(true);
     setErrorVoucher("");
-    const [{ data: facturas }, { data: vouchers }, { data: contratos }] = await Promise.all([
-      supabase
-        .from("facturas")
-        .select("*")
-        .eq("user_id", cliente.id)
-        .order("fecha_vencimiento", { ascending: false }),
+    const [{ data: vouchers }] = await Promise.all([
       supabase
         .from("vouchers")
         .select("*")
         .eq("user_id", cliente.id)
         .order("created_at", { ascending: false }),
+      cargarFacturasYContratos(cliente.id),
+    ]);
+    setVouchersCliente(vouchers || []);
+    setLoadingDetalle(false);
+  }
+
+  // Carga (o recarga) las facturas y los contratos del cliente y resuelve, para cada
+  // contrato, el espacio y el paquete (que solo se guardan por id). Se usa al abrir el
+  // detalle y al refrescar tras anexar historial de ZORA.
+  async function cargarFacturasYContratos(clienteId: string) {
+    const [{ data: facturas }, { data: contratos }] = await Promise.all([
+      supabase.from("facturas").select("*").eq("user_id", clienteId).order("fecha_vencimiento", { ascending: false }),
       supabase
         .from("contratos")
-        .select("id, fecha_inicio, fecha_vencimiento, renta_mensual, estatus, archivo_url, oficina_id, paquete_id")
-        .eq("user_id", cliente.id)
+        .select("id, fecha_inicio, fecha_vencimiento, renta_mensual, estatus, archivo_url, oficina_id, paquete_id, fuente")
+        .eq("user_id", clienteId)
         .order("created_at", { ascending: false }),
     ]);
     setFacturasCliente(facturas || []);
-    setVouchersCliente(vouchers || []);
-
-    // Qué renta en cada contrato: número y tipo de la oficina/espacio y el
-    // paquete (el contrato solo guarda los ids).
     const listaContratos = contratos || [];
     const oficinaIds = Array.from(new Set(listaContratos.map((c) => c.oficina_id).filter((x): x is string => !!x)));
     const paqueteIds = Array.from(new Set(listaContratos.map((c) => c.paquete_id).filter((x): x is string => !!x)));
@@ -709,7 +756,6 @@ export default function AdminPanel({
         };
       })
     );
-    setLoadingDetalle(false);
   }
 
   const [borrandoVoucher, setBorrandoVoucher] = useState<string | null>(null);
@@ -808,6 +854,55 @@ export default function AdminPanel({
       setErrorPago("No se pudo conectar. Intenta de nuevo.");
     }
     setGuardandoPago(false);
+  }
+
+  // Abre/cierra el bloque para anexar historial de ZORA. Al abrirlo por primera vez
+  // carga las oficinas del centro del cliente (las necesita el formulario de contrato).
+  async function alternarAnexar() {
+    if (anexarAbierto) {
+      setAnexarAbierto(false);
+      return;
+    }
+    setAnexarAbierto(true);
+    setErrorAnexos("");
+    setResultadoAnexos(null);
+    if (oficinasAnexar.length === 0 && clienteSeleccionado?.centro) {
+      const { data } = await supabase
+        .from("oficinas")
+        .select("id, numero, tipo, estado")
+        .eq("centro", clienteSeleccionado.centro)
+        .order("numero", { ascending: true });
+      setOficinasAnexar((data as OficinaAnexo[]) || []);
+    }
+  }
+
+  async function guardarAnexado() {
+    if (!clienteSeleccionado) return;
+    // Solo se anexa el contrato si el cliente aún no tiene uno.
+    const conContrato = contratosCliente.length === 0 && !!anexos.contrato.fecha_inicio;
+    const error = validarAnexos(anexos, conContrato);
+    if (error && (conContrato || hayAnexos(anexos))) {
+      setErrorAnexos(error);
+      return;
+    }
+    if (!conContrato && !hayAnexos(anexos)) {
+      setErrorAnexos("Agrega al menos una factura (o un contrato) para anexar.");
+      return;
+    }
+    setGuardandoAnexos(true);
+    setErrorAnexos("");
+    setResultadoAnexos(null);
+    const diaPago = clienteSeleccionado.dia_pago != null ? String(clienteSeleccionado.dia_pago) : "";
+    const r = await guardarAnexos(supabase, clienteSeleccionado.id, anexos, conContrato, diaPago);
+    setGuardandoAnexos(false);
+    if ("resultado" in r) {
+      setResultadoAnexos(r.resultado);
+      setAnexos(ANEXOS_VACIOS);
+      // Recarga solo facturas y contratos (sin resetear el bloque) para que aparezcan ya los anexados.
+      await cargarFacturasYContratos(clienteSeleccionado.id);
+    } else {
+      setErrorAnexos(r.error);
+    }
   }
 
   async function llamarGestionClientes(payload: Record<string, unknown>) {
@@ -2649,6 +2744,9 @@ export default function AdminPanel({
                         {ct.fecha_inicio} → {ct.fecha_vencimiento}
                       </p>
                       <p className="factura-concepto">${Number(ct.renta_mensual).toLocaleString("es-MX")}/mes</p>
+                      {ct.fuente && ct.fuente !== "app" && (
+                        <p style={ESTILO_TAG_MANUAL}>{TEXTO_SUBIDO_MANUAL}</p>
+                      )}
                       {ct.archivo_url && (
                         <button
                           type="button"
@@ -2715,6 +2813,9 @@ export default function AdminPanel({
                       <p className="factura-folio">{f.folio}</p>
                       <p className="factura-concepto">{f.concepto}</p>
                       <p className="factura-fecha">Vence: {f.fecha_vencimiento}</p>
+                      {FUENTES_FACTURA_MANUAL.includes(f.fuente || "") && (
+                        <p style={ESTILO_TAG_MANUAL}>{TEXTO_SUBIDO_MANUAL}</p>
+                      )}
                     </div>
                     <div>
                       <p className="factura-monto">
@@ -2746,6 +2847,54 @@ export default function AdminPanel({
                   <p style={{ textAlign: "center", color: "#888", fontSize: 13, padding: "16px 0" }}>
                     Sin facturas registradas
                   </p>
+                )}
+
+                {puedeGestionarClientes && (
+                  <div style={{ marginTop: 8 }}>
+                    <button
+                      type="button"
+                      className="tel-borrar-btn"
+                      style={{ color: "#0d1b3e", fontWeight: 600, padding: 0 }}
+                      onClick={alternarAnexar}
+                    >
+                      {anexarAbierto ? "▲ Cerrar" : "＋ Anexar facturas o contrato de ZORA"}
+                    </button>
+                    {anexarAbierto && (
+                      <div style={{ marginTop: 10 }}>
+                        <p style={{ color: "#888", fontSize: 12, margin: "0 0 10px" }}>
+                          Sube aquí las facturas (CFDI ya timbrados) que no se generaron desde la app
+                          {contratosCliente.length === 0 ? ", y el contrato de ZORA si aún no tiene uno" : ""}. Quedan
+                          marcados como subidos a mano.
+                        </p>
+                        <AnexosZora
+                          valor={anexos}
+                          onChange={setAnexos}
+                          conContrato={contratosCliente.length === 0}
+                          mostrarContrato={contratosCliente.length === 0}
+                          mostrarPagos={false}
+                          oficinas={oficinasAnexar}
+                          rfcCliente={clienteSeleccionado.rfc || ""}
+                        />
+                        {errorAnexos && <p style={{ color: "#A32D2D", fontSize: 13, margin: "8px 0 0" }}>{errorAnexos}</p>}
+                        {resultadoAnexos && (
+                          <div style={{ background: "#E1F5EE", borderRadius: 10, padding: "10px 12px", margin: "8px 0 0" }}>
+                            <p style={{ color: "#0F6E56", fontSize: 13, fontWeight: 600, margin: 0 }}>
+                              Anexado: {resultadoAnexos.facturas} factura(s)
+                              {resultadoAnexos.folioContrato ? ` y el contrato ${resultadoAnexos.folioContrato}` : ""}.
+                            </p>
+                            {resultadoAnexos.avisos.map((a, i) => (
+                              <p key={i} style={{ color: "#854F0B", fontSize: 12, margin: "4px 0 0" }}>
+                                {a}
+                              </p>
+                            ))}
+                          </div>
+                        )}
+                        <button className="btn-enviar" style={{ marginTop: 10, width: "100%" }} onClick={guardarAnexado} disabled={guardandoAnexos}>
+                          <span className="btn-enviar-text">{guardandoAnexos ? "Guardando..." : "Guardar lo anexado"}</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 )}
 
                 {MOSTRAR_VOUCHER_CLIENTE && (

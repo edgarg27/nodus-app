@@ -229,13 +229,22 @@ export default function AnexosZora({
   conContrato,
   oficinas,
   rfcCliente,
+  mostrarContrato = true,
+  mostrarPagos = true,
 }: {
   valor: Anexos;
   onChange: (a: Anexos) => void;
   conContrato: boolean;
   oficinas: Oficina[];
   rfcCliente: string;
+  // En el modal de "Editar cliente" se reusa este componente solo para anexar
+  // facturas (y el contrato si el cliente no tiene), sin la captura de pagos.
+  mostrarContrato?: boolean;
+  mostrarPagos?: boolean;
 }) {
+  // Numera solo los bloques visibles (así no quedan huecos como "1 … 3").
+  const bloques = [mostrarContrato ? "contrato" : null, mostrarPagos ? "pagos" : null, "facturas"].filter(Boolean) as string[];
+  const num = (k: string) => bloques.indexOf(k) + 1;
   const c = valor.contrato;
   const setContrato = (cambios: Partial<ContratoZora>) => onChange({ ...valor, contrato: { ...c, ...cambios } });
   const setPago = (key: string, cambios: Partial<PagoFila>) =>
@@ -248,8 +257,9 @@ export default function AnexosZora({
   return (
     <div className="zora-anexos">
       {/* Contrato */}
+      {mostrarContrato && (
       <div className="zora-bloque">
-        <p className="zora-titulo">1. Contrato</p>
+        <p className="zora-titulo">{num("contrato")}. Contrato</p>
         {!conContrato ? (
           <p className="zora-nota">Para anexar un contrato de ZORA, elige “Anexar contrato de ZORA” en la sección Contrato de arriba.</p>
         ) : (
@@ -342,9 +352,12 @@ export default function AnexosZora({
         )}
       </div>
 
+      )}
+
       {/* Pagos */}
+      {mostrarPagos && (
       <div className="zora-bloque">
-        <p className="zora-titulo">2. Pagos</p>
+        <p className="zora-titulo">{num("pagos")}. Pagos</p>
         <p className="zora-nota">Los pendientes aparecen en Cobranza como cargos por cobrar; los pagados quedan como historial.</p>
         {valor.pagos.map((p) => (
           <div className="zora-pago" key={p.key}>
@@ -397,9 +410,11 @@ export default function AnexosZora({
         </div>
       </div>
 
+      )}
+
       {/* Facturas */}
       <div className="zora-bloque">
-        <p className="zora-titulo">3. Facturas</p>
+        <p className="zora-titulo">{num("facturas")}. Facturas</p>
         <p className="zora-nota">Sube los XML de sus facturas ya timbradas (con su PDF del mismo nombre, o todo en un .zip).</p>
         <input
           type="file"
