@@ -8,13 +8,13 @@ import { usePathname } from "next/navigation";
  *   - Navidad: del 15 al 25 de diciembre. Nieve cayendo + gorro de Santa en
  *     los avatares (clase `navidad` en <body>, que activa el CSS).
  *   - Año Nuevo: del 28 de diciembre al 5 de enero. Fuegos artificiales +
- *     gorrito de fiesta en los avatares (clase `anio-nuevo`).
+ *     copa de champagne en los avatares (clase `anio-nuevo`).
  *
  * En ambos:
  * - Se pausa cuando la pestaña está oculta (ahorra batería en la app móvil).
  * - Respeta "reducir movimiento": menos partículas y más lentas.
  * - En el login NO se monta el canvas (el canvas fijo sobre el fondo con blur
- *   traba esa pantalla en iOS); el gorro del logo sí se mantiene.
+ *   traba esa pantalla en iOS); la decoración del logo sí se mantiene.
  */
 type Tema = "navidad" | "anio-nuevo";
 
