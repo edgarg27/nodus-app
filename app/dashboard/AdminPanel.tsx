@@ -869,7 +869,7 @@ export default function AdminPanel({
     if (oficinasAnexar.length === 0 && clienteSeleccionado?.centro) {
       const { data } = await supabase
         .from("oficinas")
-        .select("id, numero, tipo, estado")
+        .select("id, numero, tipo, estado, compartida")
         .eq("centro", clienteSeleccionado.centro)
         .order("numero", { ascending: true });
       setOficinasAnexar((data as OficinaAnexo[]) || []);
