@@ -1911,7 +1911,7 @@ export default function AdminPanel({
               { grupo: 2, ver: rol === "admin" || revisaActividades(rol), key: "decoraciones", tarjeta: (
                 <Link className="modulo-card" href="/decoraciones">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src="/icons/eventos.png" alt="" className="modulo-icon icon-img-32" />
+                  <img src="/icons/decoraciones.svg" alt="" className="modulo-icon icon-img-32" />
                   <span className="modulo-name">
                     Decoraciones
                     {decoracionesPorAtender > 0 ? ` (${decoracionesPorAtender} ${rol === "admin" ? "por hacer" : "por revisar"})` : ""}
