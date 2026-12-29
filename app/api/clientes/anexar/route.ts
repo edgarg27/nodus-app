@@ -84,6 +84,8 @@ export async function POST(req: NextRequest) {
         archivo_url: c.archivo_url || null,
         firmado: !!c.archivo_url,
         estatus: "vigente",
+        // Marca que este contrato se subió a mano (migración ZORA), no se generó desde la app.
+        fuente: "zora_import",
         rfc: perfil?.rfc || null,
         nombre_fiscal: perfil?.nombre_fiscal || null,
         regimen_fiscal: perfil?.regimen_fiscal || null,
