@@ -282,7 +282,7 @@ export default function ToursPage() {
                       )}
                       {centrosTour.map((c) => (
                         <option key={c} value={c}>
-                          {misCentros.length > 1 ? c : `🏢 ${c}`}
+                          {c}
                         </option>
                       ))}
                     </select>
@@ -307,7 +307,9 @@ export default function ToursPage() {
                     value={form.tipoEspacioInteres}
                     onChange={(e) => setForm({ ...form, tipoEspacioInteres: e.target.value })}
                   >
-                    <option value="">¿Qué espacio le interesó?</option>
+                    <option value="" hidden>
+                      ¿Qué espacio le interesó?
+                    </option>
                     {TIPOS_ESPACIO_INTERES.map((t) => (
                       <option key={t} value={t}>
                         {t}

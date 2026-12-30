@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Mismo estilo que los demás íconos con contorno negro (ej. inventario.png) -->
+  <g stroke="#000" stroke-width="12" stroke-linejoin="round" stroke-linecap="round">
+    <!-- Guirnalda -->
+    <path d="M36 50l74 20-46 72z" fill="#FF5A5F"/>
+    <path d="M132 75l78 11-46 74z" fill="#FFD05A"/>
+    <path d="M302 86l78-11-32 85z" fill="#7FD6A4"/>
+    <path d="M402 70l74-20-28 92z" fill="#9B7BD4"/>
+    <path d="M16 42c150 60 330 60 480 0" fill="none"/>
+    <!-- Hilos de los globos -->
+    <path d="M150 366c10 50 60 60 106 118M362 366c-10 50-60 60-106 118M256 330v154" fill="none" stroke-width="10"/>
+    <!-- Globos de los lados -->
+    <path d="M150 346l-16 24h32z" fill="#3D8BD9"/>
+    <ellipse cx="150" cy="268" rx="66" ry="80" fill="#6BB8F5"/>
+    <path d="M362 346l-16 24h32z" fill="#F07E3A"/>
+    <ellipse cx="362" cy="268" rx="66" ry="80" fill="#FFA45C"/>
+    <!-- Globo de en medio -->
+    <path d="M256 312l-18 27h36z" fill="#E0464C"/>
+    <ellipse cx="256" cy="222" rx="76" ry="92" fill="#FF6B70"/>
+    <!-- Moño -->
+    <path d="M256 440l-58-28v56zM256 440l58-28v56z" fill="#FFD05A"/>
+    <circle cx="256" cy="440" r="15" fill="#FFC14D"/>
+  </g>
+  <!-- Brillos -->
+  <g fill="none" stroke="#FFF" stroke-width="13" stroke-linecap="round">
+    <path d="M214 206c2-22 12-38 28-48M112 252c2-16 9-28 20-35M400 252c-2-16-9-28-20-35"/>
+  </g>
+  <!-- Confeti -->
+  <g stroke-width="13" stroke-linecap="round">
+    <path d="M56 400l16 18M440 418l16-18" stroke="#3D8BD9"/>
+    <path d="M104 460l20-8" stroke="#FF5A5F"/>
+    <path d="M392 452l18 10" stroke="#48B97C"/>
+  </g>
+</svg>

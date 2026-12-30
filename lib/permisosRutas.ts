@@ -95,7 +95,8 @@ const REGLAS: { prefijo: string; roles: string[] }[] = [
   { prefijo: "/atencion-cliente", roles: ["gerente", "atencion_cliente"] },
   { prefijo: "/diseno/plantillas", roles: ["diseno"] },
   { prefijo: "/diseno", roles: ["gerente", "diseno"] },
-  { prefijo: "/decoraciones", roles: ["admin", "gerente", "diseno"] },
+  // Atención al Cliente publica la guía y revisa; administración y recepción suben sus fotos.
+  { prefijo: "/decoraciones", roles: ["admin", "gerente", "atencion_cliente"] },
   { prefijo: "/usuarios", roles: ["gerente"] },
 ];
 

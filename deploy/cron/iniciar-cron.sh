@@ -20,6 +20,8 @@ cat > /etc/crontabs/root <<'EOF'
 */10 * * * * /bin/sh /llamar.sh recordatorio-tours-hora
 # Resumen por correo del seguimiento de prospectos: actividades de hoy y atrasadas.
 0 9 * * * /bin/sh /llamar.sh recordatorio-seguimiento
+# Correo a Atención al Cliente con los cumpleaños y eventos de los próximos 7 días.
+5 9 * * * /bin/sh /llamar.sh proximos-eventos
 # Avisos al celular (notificaciones push): manda los avisos nuevos de la campana (cada 2 min).
 */2 * * * * /bin/sh /llamar.sh push-avisos
 EOF
