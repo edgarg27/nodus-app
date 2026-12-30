@@ -82,13 +82,35 @@ export async function POST(req: NextRequest) {
 
   // 1.1) Liberar la(s) oficina(s) que tenía (y cualquiera que lo tuviera
   //      como cliente), para que se puedan volver a rentar.
-  const oficinaIds = (contratosDelCliente || []).map((c) => c.oficina_id).filter(Boolean);
+  //      Si en la oficina queda otro cliente con contrato vigente, NO se
+  //      libera: sigue ocupada, a nombre de quien se queda.
+  const { data: aSuNombre, error: errASuNombre } = await admin.from("oficinas").select("id").eq("cliente_id", clienteId);
+  if (errASuNombre) return fallo("revisar sus oficinas", errASuNombre.message);
+  const oficinaIds = Array.from(
+    new Set([...(contratosDelCliente || []).map((c) => c.oficina_id), ...(aSuNombre || []).map((o) => o.id)].filter(Boolean))
+  ) as string[];
   if (oficinaIds.length > 0) {
-    const { error } = await admin.from("oficinas").update({ estado: "disponible", cliente_id: null }).in("id", oficinaIds);
-    if (error) return fallo("liberar su oficina", error.message);
+    const { data: quedan, error: errQuedan } = await admin
+      .from("contratos")
+      .select("oficina_id, user_id")
+      .in("oficina_id", oficinaIds)
+      .eq("estatus", "vigente")
+      .not("user_id", "is", null)
+      .neq("user_id", clienteId);
+    if (errQuedan) return fallo("revisar si queda otro cliente en su oficina", errQuedan.message);
+    const quienQueda = new Map((quedan || []).map((c) => [c.oficina_id as string, c.user_id as string]));
+    const libres = oficinaIds.filter((id) => !quienQueda.has(id));
+    if (libres.length > 0) {
+      const { error } = await admin.from("oficinas").update({ estado: "disponible", cliente_id: null }).in("id", libres);
+      if (error) return fallo("liberar su oficina", error.message);
+    }
+    for (const [id, otro] of Array.from(quienQueda)) {
+      // Un lugar compartido (Coworking) nunca se marca ocupado.
+      const { error } = await admin.from("oficinas").update({ estado: "ocupada", cliente_id: otro }).eq("id", id).eq("compartida", false);
+      if (error) return fallo("dejar la oficina a nombre del cliente que se queda", error.message);
+    }
   }
-  await admin.from("oficinas").update({ estado: "disponible", cliente_id: null }).eq("cliente_id", clienteId);
-  hechos.push("oficina liberada");
+  hechos.push("oficina liberada (o a nombre de quien se queda)");
 
   // 1.5) Baja SIN adeudo: el cliente quedó saldado. Se cancelan sus cargos
   //      pendientes que todavía NO están timbrados (estados de cuenta sin CFDI

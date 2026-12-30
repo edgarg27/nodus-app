@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { admiteVariosClientes } from "@/lib/variosClientes";
+import ClientesOficina from "./ClientesOficina";
 import { verificarDisponibilidadOficina, type ResultadoDisponibilidad } from "@/lib/disponibilidadOficina";
 
 type Oficina = { id: string; numero: string; tipo: string; paquete_default_id: string | null };
@@ -49,6 +51,7 @@ export default function ModalDisponibilidad({
   oficinaIdInicial,
   onClose,
   puedeCotizar = true,
+  puedeAgregarCliente = false,
 }: {
   centro: string;
   oficinas: Oficina[];
@@ -56,6 +59,8 @@ export default function ModalDisponibilidad({
   onClose: () => void;
   // false = solo consulta disponibilidad (p. ej. Mantenimiento), sin ir a Registrar Plan.
   puedeCotizar?: boolean;
+  // Puede agregar otro cliente a una oficina ocupada (solo donde se permite, ver lib/variosClientes.ts).
+  puedeAgregarCliente?: boolean;
 }) {
   const supabase = createClient();
   const router = useRouter();
@@ -119,6 +124,8 @@ export default function ModalDisponibilidad({
   const [cantidad, setCantidad] = useState("1");
   const modalidadEfectiva: Modalidad = paquete ? modalidad : "Mes";
 
+  // Mientras se agrega un cliente a una oficina ocupada se esconde lo de disponibilidad (.disp-agregando).
+  const [agregando, setAgregando] = useState(false);
   const [verificando, setVerificando] = useState(false);
   const [resultado, setResultado] = useState<ResultadoDisponibilidad | null>(null);
   const [claveVerificada, setClaveVerificada] = useState("");
@@ -159,11 +166,11 @@ export default function ModalDisponibilidad({
 
   return (
     <div className="modal-overlay" onClick={onClose}>
-      <div className="modal-card disp-modal" onClick={(e) => e.stopPropagation()}>
+      <div className={`modal-card disp-modal${agregando ? " disp-agregando" : ""}`} onClick={(e) => e.stopPropagation()}>
         <div className="disp-header">
           <div>
-            <p className="modal-nombre">Verificar disponibilidad</p>
-            <p className="modal-email">Consulta si una oficina está libre antes de cotizar</p>
+            <p className="modal-nombre">{agregando ? "Agregar otro cliente" : "Verificar disponibilidad"}</p>
+            <p className="modal-email">{agregando ? "Se suma a los que ya están en la oficina" : "Consulta si una oficina está libre antes de cotizar"}</p>
           </div>
           <button className="modal-cerrar" onClick={onClose} aria-label="Cerrar">
             ✕
@@ -250,6 +257,10 @@ export default function ModalDisponibilidad({
             </div>
           </div>
         </div>
+
+        {puedeAgregarCliente && oficina && admiteVariosClientes(centro, oficina.tipo) && (
+          <ClientesOficina key={oficina.id} centro={centro} oficinaId={oficina.id} numero={oficina.numero} onAbierto={setAgregando} />
+        )}
 
         <button className="disp-verificar" disabled={!oficinaId || !fechaInicio || verificando} onClick={verificar}>
           {verificando ? "Verificando..." : "Verificar disponibilidad"}

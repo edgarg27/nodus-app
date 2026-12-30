@@ -4698,6 +4698,12 @@ a.stat-card {
   font-size: 15px;
 }
 
+/* Al agregar un cliente a una oficina ocupada solo quedan la oficina y ese formulario. */
+.disp-agregando > .disp-form:not(.disp-clientes) > :not(:first-child),
+.disp-agregando > :not(.disp-header):not(.disp-form) {
+  display: none;
+}
+
 .disp-ayuda {
   margin: -6px 0 0;
   text-align: center;

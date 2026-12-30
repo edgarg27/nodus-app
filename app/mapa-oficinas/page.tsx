@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import MapaConPines from "./MapaConPines";
 import Link from "next/link";
-import { CENTROS_POR_ROL } from "@/lib/roles";
+import { CENTROS_POR_ROL, esVendedora } from "@/lib/roles";
+import { rolPuede } from "@/lib/permisosApi";
 import { centrosDeVendedora } from "@/lib/centrosVentas";
 
 // Operaciones necesita moverse entre todos los centros para poder subir el
@@ -180,7 +181,7 @@ export default function MapaOficinasPage() {
             {mapa?.imagen_url || mapa?.dwg_url ? (
               <div className="mapa-imagen-wrap">
                 {mapa.imagen_url && centro && (
-                  <MapaConPines centro={centro} imagenUrl={mapa.imagen_url} puedeEditar={puedeEditarPines} puedeCotizar={rol !== "mantenimiento"} />
+                  <MapaConPines centro={centro} imagenUrl={mapa.imagen_url} puedeEditar={puedeEditarPines} puedeCotizar={rol !== "mantenimiento"} puedeAgregarCliente={rolPuede(rol, "crearCliente") && !esVendedora(rol)} />
                 )}
                 <div className="mapa-descargas">
                   {mapa.imagen_url && (
