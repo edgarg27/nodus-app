@@ -9042,6 +9042,43 @@ a.stat-card {
   font-size: 13px;
   margin: 0;
 }
+/* Cada concepto del modal de pago va en un div (para poder añadir las opciones de complemento debajo). */
+.cb-lista > div {
+  border-bottom: 1px solid #eef1f6;
+}
+.cb-lista > div:last-child {
+  border-bottom: none;
+}
+.cb-lista > div > label {
+  border-bottom: none;
+}
+.cb-item-comp {
+  background: #f9fbff;
+}
+.cb-comp-opts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  padding: 0 12px 10px 42px;
+  font-size: 12px;
+  color: #1f2a44;
+}
+.cb-lista .cb-comp-radio {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  border: none;
+  cursor: pointer;
+}
+.cb-comp-monto {
+  width: 120px;
+  padding: 5px 8px;
+  border: 1px solid #cfd6e4;
+  border-radius: 7px;
+  font-size: 13px;
+}
 .cb-botones {
   display: flex;
   justify-content: flex-end;
