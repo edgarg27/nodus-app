@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import AdminPanel from "./AdminPanel";
 import { hoyMexicoISO } from "@/lib/fechaMexico";
 import { calcularOcupacionPorCentro } from "@/lib/ocupacion";
+import { conOficinasAdicionales, leerOficinasAdicionales } from "@/lib/oficinasAdicionales";
 import { labelRol } from "@/lib/roles";
 import PanelDireccion from "./PanelDireccion";
 import { cargarDatosDireccion } from "./datosDireccion";
@@ -135,7 +136,7 @@ export default async function DashboardPage() {
     // Ocupación real: contratos vigentes con cliente de verdad (mismo criterio
     // que Reportes), no oficinas.estado.
     filtrarCentro(
-      supabase.from("contratos").select("oficina_id").eq("estatus", "vigente").not("oficina_id", "is", null).not("user_id", "is", null)
+      supabase.from("contratos").select("id, oficina_id").eq("estatus", "vigente").not("user_id", "is", null)
     ),
     filtrarCentro(
       supabase
@@ -153,7 +154,8 @@ export default async function DashboardPage() {
   const facturasVencidas = facturasVencidasRows?.length || 0;
   const montoVencido = (facturasVencidasRows || []).reduce((suma, f: any) => suma + Number(f.monto || 0), 0);
   // Todo el coworking de un centro cuenta como un solo espacio (ver lib/ocupacion.ts).
-  const ocupacionPorCentro = Object.values(calcularOcupacionPorCentro(oficinasRows || [], contratosOcupados || []));
+  const contratosPorOficina = conOficinasAdicionales(contratosOcupados || [], await leerOficinasAdicionales(supabase));
+  const ocupacionPorCentro = Object.values(calcularOcupacionPorCentro(oficinasRows || [], contratosPorOficina));
   const oficinasTotal = ocupacionPorCentro.reduce((suma, c) => suma + c.total, 0);
   const oficinasOcupadas = ocupacionPorCentro.reduce((suma, c) => suma + c.ocupadas, 0);
 

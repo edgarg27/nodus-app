@@ -7,7 +7,7 @@ import { admiteVariosClientes } from "@/lib/variosClientes";
 import ClientesOficina from "./ClientesOficina";
 import { verificarDisponibilidadOficina, type ResultadoDisponibilidad } from "@/lib/disponibilidadOficina";
 
-type Oficina = { id: string; numero: string; tipo: string; paquete_default_id: string | null };
+type Oficina = { id: string; numero: string; tipo: string; estado?: string | null; paquete_default_id: string | null };
 type Paquete = {
   id: string;
   nombre: string;
@@ -52,6 +52,7 @@ export default function ModalDisponibilidad({
   onClose,
   puedeCotizar = true,
   puedeAgregarCliente = false,
+  onCambio,
 }: {
   centro: string;
   oficinas: Oficina[];
@@ -59,8 +60,10 @@ export default function ModalDisponibilidad({
   onClose: () => void;
   // false = solo consulta disponibilidad (p. ej. Mantenimiento), sin ir a Registrar Plan.
   puedeCotizar?: boolean;
-  // Puede agregar otro cliente a una oficina privada ocupada (ver lib/variosClientes.ts).
+  // Puede agregar clientes a una oficina privada sin cotizar (ver lib/variosClientes.ts).
   puedeAgregarCliente?: boolean;
+  // Cambió quién está en una oficina: refresca los colores del mapa.
+  onCambio?: () => void;
 }) {
   const supabase = createClient();
   const router = useRouter();
@@ -169,8 +172,8 @@ export default function ModalDisponibilidad({
       <div className={`modal-card disp-modal${agregando ? " disp-agregando" : ""}`} onClick={(e) => e.stopPropagation()}>
         <div className="disp-header">
           <div>
-            <p className="modal-nombre">{agregando ? "Agregar otro cliente" : "Verificar disponibilidad"}</p>
-            <p className="modal-email">{agregando ? "Se suma a los que ya están en la oficina" : "Consulta si una oficina está libre antes de cotizar"}</p>
+            <p className="modal-nombre">{agregando ? "Agregar cliente a la oficina" : "Verificar disponibilidad"}</p>
+            <p className="modal-email">{agregando ? "Sin cotizar" : "Consulta si una oficina está libre antes de cotizar"}</p>
           </div>
           <button className="modal-cerrar" onClick={onClose} aria-label="Cerrar">
             ✕
@@ -258,8 +261,8 @@ export default function ModalDisponibilidad({
           </div>
         </div>
 
-        {puedeAgregarCliente && oficina && admiteVariosClientes(oficina.tipo) && (
-          <ClientesOficina key={oficina.id} centro={centro} oficinaId={oficina.id} numero={oficina.numero} onAbierto={setAgregando} />
+        {puedeAgregarCliente && oficina && admiteVariosClientes(oficina.tipo) && oficina.estado !== "mantenimiento" && (
+          <ClientesOficina key={oficina.id} centro={centro} oficinaId={oficina.id} numero={oficina.numero} onAbierto={setAgregando} onCambio={() => { setResultado(null); onCambio?.(); }} />
         )}
 
         <button className="disp-verificar" disabled={!oficinaId || !fechaInicio || verificando} onClick={verificar}>

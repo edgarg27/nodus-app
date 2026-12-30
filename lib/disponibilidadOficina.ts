@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/client";
+import { leerOficinasAdicionales } from "@/lib/oficinasAdicionales";
 
 type SupabaseClient = ReturnType<typeof createClient>;
 
@@ -76,10 +77,12 @@ export async function verificarDisponibilidadOficina(
   // disponibilidad de otro prospecto. Choque de rango de fechas clásico,
   // aplica para cualquier modalidad (una oficina con contrato vigente no
   // se presta ni por hora).
+  // También cuentan los contratos a los que se les sumó esta oficina (contrato_oficinas).
+  const sumados = (await leerOficinasAdicionales(supabase, oficinaId)).map((a) => a.contrato_id);
   const { data: contratosChocando } = await supabase
     .from("contratos")
     .select("id, fecha_inicio, fecha_vencimiento, user_id, cliente_nombre_historico, cliente_empresa_historico")
-    .eq("oficina_id", oficinaId)
+    .or([`oficina_id.eq.${oficinaId}`, ...(sumados.length ? [`id.in.(${sumados.join(",")})`] : [])].join(","))
     .eq("estatus", "vigente")
     .lte("fecha_inicio", fechaFin)
     .gte("fecha_vencimiento", fechaInicio);

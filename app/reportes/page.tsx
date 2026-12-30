@@ -1,4 +1,5 @@
 import { calcularOcupacionPorCentro } from "@/lib/ocupacion";
+import { conOficinasAdicionales, leerOficinasAdicionales } from "@/lib/oficinasAdicionales";
 import ProspectosPorMedio from "@/app/components/ProspectosPorMedio";
 import EstatusProspectosCentro from "@/app/components/EstatusProspectosCentro";
 import VentasPorCentro from "@/app/components/VentasPorCentro";
@@ -58,9 +59,8 @@ export default async function ReportesPage() {
   // migracion_liberar_oficinas_huerfanas.sql).
   let contratosOcupacionQuery = supabase
     .from("contratos")
-    .select("centro, oficina_id")
+    .select("id, centro, oficina_id")
     .eq("estatus", "vigente")
-    .not("oficina_id", "is", null)
     .not("user_id", "is", null);
   let ticketsAbiertosQuery = supabase
     .from("tickets")
@@ -131,7 +131,10 @@ export default async function ReportesPage() {
 
   // Ocupación por centro (todo el coworking de un centro cuenta como un solo
   // espacio; ver lib/ocupacion.ts — mismo cálculo que el dashboard).
-  const centrosMap = calcularOcupacionPorCentro(oficinasRaw || [], contratosOcupacionRaw || []);
+  const centrosMap = calcularOcupacionPorCentro(
+    oficinasRaw || [],
+    conOficinasAdicionales(contratosOcupacionRaw || [], await leerOficinasAdicionales(supabase))
+  );
   const ocupacion = Object.entries(centrosMap).map(([centro, d]) => ({
     centro,
     ...d,

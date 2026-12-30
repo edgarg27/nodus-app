@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabaseAdmin";
+import { conOficinasAdicionales, leerOficinasAdicionales } from "@/lib/oficinasAdicionales";
 import { rolPuede } from "@/lib/permisosApi";
 
 export async function POST(req: NextRequest) {
@@ -76,7 +77,7 @@ export async function POST(req: NextRequest) {
     })
     .eq("user_id", clienteId)
     .eq("estatus", "vigente")
-    .select("oficina_id");
+    .select("id, oficina_id");
   if (errContrato) return fallo("marcar el contrato como dado de baja", errContrato.message);
   hechos.push("contrato marcado como dado de baja");
 
@@ -84,21 +85,24 @@ export async function POST(req: NextRequest) {
   //      como cliente), para que se puedan volver a rentar.
   //      Si en la oficina queda otro cliente con contrato vigente, NO se
   //      libera: sigue ocupada, a nombre de quien se queda.
+  const adicionales = await leerOficinasAdicionales(admin);
   const { data: aSuNombre, error: errASuNombre } = await admin.from("oficinas").select("id").eq("cliente_id", clienteId);
   if (errASuNombre) return fallo("revisar sus oficinas", errASuNombre.message);
   const oficinaIds = Array.from(
-    new Set([...(contratosDelCliente || []).map((c) => c.oficina_id), ...(aSuNombre || []).map((o) => o.id)].filter(Boolean))
+    new Set([...conOficinasAdicionales(contratosDelCliente || [], adicionales).map((c) => c.oficina_id), ...(aSuNombre || []).map((o) => o.id)].filter(Boolean))
   ) as string[];
   if (oficinaIds.length > 0) {
-    const { data: quedan, error: errQuedan } = await admin
+    const sumados = adicionales.filter((a) => oficinaIds.includes(a.oficina_id)).map((a) => a.contrato_id);
+    const { data: otros, error: errQuedan } = await admin
       .from("contratos")
-      .select("oficina_id, user_id")
-      .in("oficina_id", oficinaIds)
+      .select("id, oficina_id, user_id")
+      .or([`oficina_id.in.(${oficinaIds.join(",")})`, ...(sumados.length ? [`id.in.(${sumados.join(",")})`] : [])].join(","))
       .eq("estatus", "vigente")
       .not("user_id", "is", null)
       .neq("user_id", clienteId);
     if (errQuedan) return fallo("revisar si queda otro cliente en su oficina", errQuedan.message);
-    const quienQueda = new Map((quedan || []).map((c) => [c.oficina_id as string, c.user_id as string]));
+    const quedan = conOficinasAdicionales(otros || [], adicionales).filter((c) => c.oficina_id && oficinaIds.includes(c.oficina_id));
+    const quienQueda = new Map(quedan.map((c) => [c.oficina_id as string, c.user_id as string]));
     const libres = oficinaIds.filter((id) => !quienQueda.has(id));
     if (libres.length > 0) {
       const { error } = await admin.from("oficinas").update({ estado: "disponible", cliente_id: null }).in("id", libres);
