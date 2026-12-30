@@ -3,6 +3,7 @@
 // (por ejemplo, las importadas). La fecha límite es la del estado de cuenta; un cargo suelto vence a los 10 días.
 import type { createAdminClient } from "@/lib/supabaseAdmin";
 import { etiquetaPagoSuelto } from "@/lib/adicionales";
+import { saldosFacturas } from "@/lib/complementoPago";
 
 type Admin = ReturnType<typeof createAdminClient>;
 
@@ -44,6 +45,14 @@ export type Cargo = {
   // true solo si el cargo ya está respaldado por un CFDI timbrado (uuid_cfdi). Si el estado de cuenta solo se
   // integró pero no se timbró, o es un cargo suelto sin factura, es false ("falta factura").
   facturado: boolean;
+  // UUID de la factura (facturas.id) de respaldo, cuando existe. Sirve para agrupar por factura.
+  facturaId: string | null;
+  // Factura a pago diferido (PPD) ya timbrada: el cargo representa la FACTURA COMPLETA (su saldo), no un
+  // concepto suelto. Al cobrarla se emite UN complemento de pago por factura (con opción completo/parcial),
+  // no uno por concepto. Los renglones de pago que la integran van en pagosLigados.
+  esComplemento?: boolean;
+  // Ids de los renglones de `pagos` pendientes que integran esta factura PPD; se marcan pagados al cobrarla.
+  pagosLigados?: string[];
 };
 
 export type Pagado = { userId: string; monto: number; fecha: string; tipo: TipoCargo; centro: string | null };
@@ -86,10 +95,22 @@ export async function cargarCobranza(admin: Admin, opts: { centro: string | null
     admin.from("pagos").select("id, user_id, concepto, monto, estado, adicional_tipo, factura_id, created_at, fecha_pago, comprobante_url, centro").in("user_id", t)
   );
   const facturas = await enTrozos<any>(ids, (t) =>
-    admin.from("facturas").select("id, user_id, folio, serie, folio_fiscal, concepto, monto, estado, fecha_emision, fecha_vencimiento, cancelacion_estatus, centro, uuid_cfdi").in("user_id", t)
+    admin.from("facturas").select("id, user_id, folio, serie, folio_fiscal, concepto, monto, estado, fecha_emision, fecha_vencimiento, cancelacion_estatus, centro, uuid_cfdi, metodo_pago").in("user_id", t)
   );
   const facturaPorId = new Map(facturas.map((f) => [f.id, f]));
   const facturasConPagos = new Set(pagos.map((p) => p.factura_id).filter(Boolean));
+
+  // Facturas a pago diferido (PPD) ya timbradas y vigentes: en Cobranza se muestran como UNA factura con su
+  // saldo (monto menos lo cubierto por complementos no cancelados), no como conceptos sueltos. Al cobrarlas se
+  // emite un complemento por factura (completo o parcial), no uno por concepto.
+  const ppdActivas = facturas.filter(
+    (f) => f.uuid_cfdi && f.metodo_pago === "PPD" && !["pagada", "cancelada"].includes(f.estado) && f.cancelacion_estatus !== "cancelada"
+  );
+  const ppdIds = new Set<string>(ppdActivas.map((f) => f.id));
+  const saldosPPD = await saldosFacturas(admin, ppdActivas.map((f) => f.id));
+  // Renglones de pago pendientes que integran cada factura PPD (se marcan pagados al cobrar la factura completa).
+  const pagosLigadosPPD = new Map<string, string[]>();
+  const comprobantePPD = new Map<string, string>();
 
   // Clientes de facturación anual: su CFDI se emite una vez al año, aparte, así que sus cargos NO son
   // "falta factura" (se tratan como ya facturados para Cobranza). La columna puede no existir todavía
@@ -108,6 +129,12 @@ export async function cargarCobranza(admin: Admin, opts: { centro: string | null
     if (["cancelado", "rechazado"].includes(p.estado)) continue;
     const f = p.factura_id ? facturaPorId.get(p.factura_id) : null;
     if (f && (f.estado === "cancelada" || f.cancelacion_estatus === "cancelada")) continue;
+    // Si integra una factura PPD timbrada, no se muestra como concepto suelto: se agrupa bajo esa factura.
+    if (f && ppdIds.has(f.id)) {
+      pagosLigadosPPD.set(f.id, [...(pagosLigadosPPD.get(f.id) || []), p.id]);
+      if (p.comprobante_url && !comprobantePPD.has(f.id)) comprobantePPD.set(f.id, p.comprobante_url);
+      continue;
+    }
     cargos.push({
       id: p.id,
       origen: "pago",
@@ -123,10 +150,12 @@ export async function cargarCobranza(admin: Admin, opts: { centro: string | null
       centro: p.centro || null,
       // Facturado si su estado de cuenta ya se timbró (CFDI) o si el cliente es de facturación anual.
       facturado: !!(f && f.uuid_cfdi) || anualIds.has(p.user_id),
+      facturaId: f ? f.id : null,
     });
   }
   for (const f of facturas) {
     if (facturasConPagos.has(f.id)) continue;
+    if (ppdIds.has(f.id)) continue; // Las PPD timbradas se arman aparte (con su saldo y su complemento).
     if (["pagada", "cancelada"].includes(f.estado) || f.cancelacion_estatus === "cancelada") continue;
     cargos.push({
       id: f.id,
@@ -142,6 +171,30 @@ export async function cargarCobranza(admin: Admin, opts: { centro: string | null
       folioFiscal: f.serie ? f.serie + "-" + (f.folio_fiscal || "") : null,
       centro: f.centro || null,
       facturado: !!f.uuid_cfdi || anualIds.has(f.user_id),
+      facturaId: f.uuid_cfdi ? f.id : null,
+    });
+  }
+  // Facturas PPD timbradas: una línea por factura con su saldo. Al cobrarla se emite un solo complemento.
+  for (const f of ppdActivas) {
+    const saldo = Math.round((Number(f.monto) - (saldosPPD.get(f.id)?.pagado || 0)) * 100) / 100;
+    if (saldo <= 0.005) continue; // Ya quedó cubierta por complementos: no se muestra.
+    cargos.push({
+      id: f.id,
+      origen: "factura",
+      userId: f.user_id,
+      concepto: f.concepto || "Factura",
+      monto: saldo,
+      estado: f.estado,
+      fechaLimite: f.fecha_vencimiento || f.fecha_emision,
+      tipo: tipoDeCargo(f.concepto, null),
+      comprobanteUrl: comprobantePPD.get(f.id) || null,
+      folio: f.folio,
+      folioFiscal: f.serie ? f.serie + "-" + (f.folio_fiscal || "") : null,
+      centro: f.centro || null,
+      facturado: true,
+      facturaId: f.id,
+      esComplemento: true,
+      pagosLigados: pagosLigadosPPD.get(f.id) || [],
     });
   }
 

@@ -131,6 +131,9 @@ export default function CobranzaPage() {
     nota: string;
     guardando: boolean;
     error: string;
+    // Facturas PPD (esComplemento): "completo" cobra el saldo entero; "parcial" un abono con monto editable.
+    tipoComp: Record<string, "completo" | "parcial">;
+    importeComp: Record<string, string>;
   } | null>(null);
   const [promesa, setPromesa] = useState<{
     cliente: ClienteCobranza;
@@ -396,6 +399,8 @@ export default function CobranzaPage() {
     setMenu(null);
     const pendientes = (datos?.cargos || []).filter((x) => x.userId === cliente.id);
     const conComprobante = pendientes.some((x) => x.comprobanteUrl && (!soloIds || soloIds.includes(x.id)));
+    // Facturas PPD: arrancan en "completo" con el importe fijado a su saldo.
+    const ppd = pendientes.filter((x) => x.esComplemento);
     setPagado({
       cliente,
       seleccion: soloIds || pendientes.map((x) => x.id),
@@ -406,6 +411,8 @@ export default function CobranzaPage() {
       nota: "",
       guardando: false,
       error: "",
+      tipoComp: Object.fromEntries(ppd.map((x) => [x.id, "completo" as const])),
+      importeComp: Object.fromEntries(ppd.map((x) => [x.id, String(x.monto)])),
     });
   }
 
@@ -415,6 +422,18 @@ export default function CobranzaPage() {
     if (elegidos.length === 0) return setPagado({ ...pagado, error: "Elige qué pagó el cliente" });
     if (!pagado.fecha) return setPagado({ ...pagado, error: "Elige la fecha del pago" });
     if (!pagado.forma) return setPagado({ ...pagado, error: "Elige la forma de pago" });
+
+    // Facturas PPD seleccionadas: un complemento por factura, completo (saldo) o parcial (monto editable, topado al saldo).
+    const comps = elegidos.filter((x) => x.esComplemento);
+    const complementos = comps.map((x) => ({
+      facturaId: x.facturaId as string,
+      importe: pagado.tipoComp[x.id] === "parcial" ? Number(pagado.importeComp[x.id]) : x.monto,
+      completo: pagado.tipoComp[x.id] !== "parcial",
+      pagosLigados: x.pagosLigados || [],
+    }));
+    if (complementos.some((c) => !(c.importe > 0))) return setPagado({ ...pagado, error: "Escribe un importe mayor a cero en cada factura" });
+    const excede = comps.find((x) => (pagado.tipoComp[x.id] === "parcial" ? Number(pagado.importeComp[x.id]) : x.monto) > x.monto + 0.001);
+    if (excede) return setPagado({ ...pagado, error: "El importe no puede ser mayor al saldo de la factura" });
     setPagado({ ...pagado, guardando: true, error: "" });
 
     let comprobanteUrl: string | null = null;
@@ -434,8 +453,9 @@ export default function CobranzaPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          pagoIds: elegidos.filter((x) => x.origen === "pago").map((x) => x.id),
-          facturaIds: elegidos.filter((x) => x.origen === "factura").map((x) => x.id),
+          pagoIds: elegidos.filter((x) => x.origen === "pago" && !x.esComplemento).map((x) => x.id),
+          facturaIds: elegidos.filter((x) => x.origen === "factura" && !x.esComplemento).map((x) => x.id),
+          complementos,
           fecha: pagado.fecha,
           formaPago: pagado.forma,
           comprobanteUrl,
@@ -444,6 +464,11 @@ export default function CobranzaPage() {
       });
       const d = await res.json();
       if (!res.ok) return setPagado({ ...pagado, guardando: false, error: d.error || "No se pudo registrar el pago" });
+      // Si algún complemento no se pudo emitir, se deja el modal abierto con el detalle (lo demás sí quedó).
+      if (Array.isArray(d.errores) && d.errores.length) {
+        cargar();
+        return setPagado({ ...pagado, guardando: false, error: "Se registró lo demás, pero: " + d.errores.join("; ") });
+      }
       setPagado(null);
       setAviso(`Pago registrado (${d.registrados} cargo${d.registrados === 1 ? "" : "s"}) de ${nombreDe(pagado.cliente)}`);
       cargar();
@@ -1111,44 +1136,99 @@ export default function CobranzaPage() {
               <p className="cb-modal-titulo">Registrar pago</p>
               <p className="cb-modal-sub">{nombreDe(pagado.cliente)}</p>
             </div>
-            <p className="cb-nota">Marca lo que pagó el cliente. Esto no timbra factura: finanzas la emite al integrar.</p>
+            <p className="cb-nota">
+              Marca lo que pagó el cliente. Una factura timbrada a pago diferido (PPD) aparece completa y emite su
+              complemento de pago; puedes cobrarla completa o parcial. Lo que aún no tiene factura lo emite finanzas al integrar.
+            </p>
             <div className="cb-lista">
               {datos.cargos
                 .filter((x) => x.userId === pagado.cliente.id)
                 .sort((a, b) => a.fechaLimite.localeCompare(b.fechaLimite))
-                .map((x) => (
-                  <label key={x.id}>
-                    <input
-                      type="checkbox"
-                      checked={pagado.seleccion.includes(x.id)}
-                      onChange={(e) =>
-                        setPagado({
-                          ...pagado,
-                          seleccion: e.target.checked ? [...pagado.seleccion, x.id] : pagado.seleccion.filter((s) => s !== x.id),
-                        })
-                      }
-                    />
-                    <span>
-                      {x.concepto}
-                      <small>
-                        {[x.folio, "Fecha límite " + fechaCorta(x.fechaLimite)].filter(Boolean).join(" · ")}
-                        {x.comprobanteUrl && (
-                          <>
-                            {" · "}
-                            <a href={x.comprobanteUrl} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>
-                              Ver comprobante del cliente
-                            </a>
-                          </>
-                        )}
-                      </small>
-                    </span>
-                    <b>{moneda(x.monto)}</b>
-                  </label>
-                ))}
+                .map((x) => {
+                  const seleccionado = pagado.seleccion.includes(x.id);
+                  const parcial = x.esComplemento && pagado.tipoComp[x.id] === "parcial";
+                  const montoLinea = parcial ? Number(pagado.importeComp[x.id]) || 0 : x.monto;
+                  return (
+                    <div key={x.id} className={x.esComplemento ? "cb-item-comp" : undefined}>
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={seleccionado}
+                          onChange={(e) =>
+                            setPagado({
+                              ...pagado,
+                              seleccion: e.target.checked ? [...pagado.seleccion, x.id] : pagado.seleccion.filter((s) => s !== x.id),
+                            })
+                          }
+                        />
+                        <span>
+                          {x.concepto}
+                          <small>
+                            {[x.esComplemento ? "Factura " + (x.folioFiscal || x.folio || "") : x.folio, "Fecha límite " + fechaCorta(x.fechaLimite)]
+                              .filter(Boolean)
+                              .join(" · ")}
+                            {x.esComplemento && " · emite complemento de pago"}
+                            {x.comprobanteUrl && (
+                              <>
+                                {" · "}
+                                <a href={x.comprobanteUrl} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>
+                                  Ver comprobante del cliente
+                                </a>
+                              </>
+                            )}
+                          </small>
+                        </span>
+                        <b>{moneda(montoLinea)}</b>
+                      </label>
+                      {x.esComplemento && seleccionado && (
+                        <div className="cb-comp-opts">
+                          <label className="cb-comp-radio">
+                            <input
+                              type="radio"
+                              name={"comp-" + x.id}
+                              checked={pagado.tipoComp[x.id] !== "parcial"}
+                              onChange={() =>
+                                setPagado({ ...pagado, tipoComp: { ...pagado.tipoComp, [x.id]: "completo" }, importeComp: { ...pagado.importeComp, [x.id]: String(x.monto) } })
+                              }
+                            />
+                            Completo ({moneda(x.monto)})
+                          </label>
+                          <label className="cb-comp-radio">
+                            <input
+                              type="radio"
+                              name={"comp-" + x.id}
+                              checked={pagado.tipoComp[x.id] === "parcial"}
+                              onChange={() => setPagado({ ...pagado, tipoComp: { ...pagado.tipoComp, [x.id]: "parcial" } })}
+                            />
+                            Parcial
+                          </label>
+                          {parcial && (
+                            <input
+                              type="number"
+                              step="0.01"
+                              min="0"
+                              max={x.monto}
+                              className="cb-comp-monto"
+                              placeholder="Monto"
+                              value={pagado.importeComp[x.id] ?? ""}
+                              onChange={(e) => setPagado({ ...pagado, importeComp: { ...pagado.importeComp, [x.id]: e.target.value } })}
+                            />
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
             </div>
             <div className="cb-total">
               <span>Total que pagó</span>
-              <span>{moneda(datos.cargos.filter((x) => pagado.seleccion.includes(x.id)).reduce((s, x) => s + x.monto, 0))}</span>
+              <span>
+                {moneda(
+                  datos.cargos
+                    .filter((x) => pagado.seleccion.includes(x.id))
+                    .reduce((s, x) => s + (x.esComplemento && pagado.tipoComp[x.id] === "parcial" ? Number(pagado.importeComp[x.id]) || 0 : x.monto), 0)
+                )}
+              </span>
             </div>
             <div className="cb-dos">
               <label className="ft-campo">
