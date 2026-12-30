@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import Checkbox from "@/app/components/Checkbox";
 import { conIva, llevaIva } from "@/lib/adicionales";
+import { conOficinasAdicionales, leerOficinasAdicionales } from "@/lib/oficinasAdicionales";
 import { esOficinaPrivada, rentaMensualConIva, type FormaPago } from "@/lib/formaPago";
 import CapacidadSalaIcono, { extraerCapacidadSala } from "@/app/components/CapacidadSalaIcono";
 
@@ -259,7 +260,7 @@ export default function CotizarForm({
 
   async function cargarDatos() {
     setLoading(true);
-    const [clisRes, ofisRes, paqsRes, catRes, contratosRes, salaRes, coffeeRes, prospsRes] = await Promise.all([
+    const [clisRes, ofisRes, paqsRes, catRes, contratosRes, salaRes, coffeeRes, prospsRes, adicionales] = await Promise.all([
       supabase.from("profiles").select("id, nombre, email, empresa, telefono, rfc").eq("rol", "cliente").eq("centro", centro),
       supabase
         .from("oficinas")
@@ -270,10 +271,9 @@ export default function CotizarForm({
       supabase.from("adicionales_catalogo").select("*").eq("centro", centro).eq("activo", true).order("nombre"),
       supabase
         .from("contratos")
-        .select("oficina_id, user_id, fecha_vencimiento")
+        .select("id, oficina_id, user_id, fecha_vencimiento")
         .eq("centro", centro)
         .eq("estatus", "vigente")
-        .not("oficina_id", "is", null)
         // Un contrato "vigente" sin user_id nunca se concluyó (se quedó a
         // medias antes de crear la cuenta del cliente) — no cuenta como
         // ocupación real, o bloquearía oficinas libres para siempre.
@@ -286,6 +286,7 @@ export default function CotizarForm({
         // El prospecto puede haberse registrado en otro centro del que ahora le interesa.
         .in("centro", centrosProspectos?.length ? centrosProspectos : [centro])
         .order("created_at", { ascending: false }),
+      leerOficinasAdicionales(supabase),
     ]);
     setClientes(clisRes.data || []);
     setOficinas(ofisRes.data || []);
@@ -299,7 +300,7 @@ export default function CotizarForm({
     setCoffeeBreakPaquetes(coffeeRes.data || []);
     setProspectosBusqueda(prospsRes.data || []);
 
-    const contratosConOficina = contratosRes.data || [];
+    const contratosConOficina = conOficinasAdicionales(contratosRes.data || [], adicionales).filter((c) => c.oficina_id);
     const userIds = Array.from(new Set(contratosConOficina.map((c) => c.user_id).filter(Boolean)));
     const { data: perfiles } =
       userIds.length > 0

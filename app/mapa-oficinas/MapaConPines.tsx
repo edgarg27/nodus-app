@@ -419,6 +419,7 @@ export default function MapaConPines({
           oficinas={oficinas}
           oficinaIdInicial={oficinaParaModal}
           puedeAgregarCliente={puedeAgregarCliente}
+          onCambio={fetchOficinas}
           onClose={() => setModalAbierto(false)}
           puedeCotizar={puedeCotizar}
         />

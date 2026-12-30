@@ -1,5 +1,6 @@
 import type { createClient } from "@/lib/supabase/server";
 import { calcularOcupacionPorCentro } from "@/lib/ocupacion";
+import { conOficinasAdicionales, leerOficinasAdicionales } from "@/lib/oficinasAdicionales";
 import { hoyMexicoISO } from "@/lib/fechaMexico";
 
 // Datos del Panel de Dirección (rol "ceo", ver PanelDireccion.tsx).
@@ -107,7 +108,7 @@ function diasEntre(desdeISO: string, hastaISO: string) {
 export async function cargarDatosDireccion(supabase: Supabase): Promise<DatosDireccion> {
   const hoy = hoyMexicoISO();
 
-  const [{ data: oficinas }, { data: contratos }, { data: planes }] = await Promise.all([
+  const [{ data: oficinas }, { data: contratos }, { data: planes }, adicionales] = await Promise.all([
     supabase.from("oficinas").select("id, centro, tipo, numero, precio, paquete_default_id").limit(5000),
     // Vigentes con cliente real (mismo criterio que lib/ocupacion.ts).
     supabase
@@ -117,6 +118,7 @@ export async function cargarDatosDireccion(supabase: Supabase): Promise<DatosDir
       .not("user_id", "is", null)
       .limit(5000),
     supabase.from("paquetes").select("id, precio_mes").limit(5000),
+    leerOficinasAdicionales(supabase),
   ]);
   const precioMesPlan = new Map((planes || []).map((p) => [p.id, Number(p.precio_mes) || 0]));
   const precioMesDe = (o: { precio: unknown; paquete_default_id: string | null }) => {
@@ -129,7 +131,7 @@ export async function cargarDatosDireccion(supabase: Supabase): Promise<DatosDir
   const oficinaPorId = new Map(listaOficinas.map((o) => [o.id, o]));
 
   // ---- Ocupación por centro ----
-  const conOficina = listaContratos.filter((c) => c.oficina_id);
+  const conOficina = conOficinasAdicionales(listaContratos, adicionales).filter((c) => c.oficina_id);
   const ocupacion = calcularOcupacionPorCentro(listaOficinas, conOficina);
   const ocupadasIds = new Set(conOficina.map((c) => c.oficina_id as string));
 
