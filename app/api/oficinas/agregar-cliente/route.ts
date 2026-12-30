@@ -36,7 +36,7 @@ export async function POST(req: NextRequest) {
   const admin = createAdminClient();
   const { data: oficina } = await admin.from("oficinas").select("id, numero, tipo, centro").eq("id", oficinaId).maybeSingle();
   if (!oficina) return malo("No se encontró la oficina", 404);
-  if (!admiteVariosClientes(oficina.centro, oficina.tipo)) return malo("En esta oficina solo puede haber un cliente");
+  if (!admiteVariosClientes(oficina.tipo)) return malo("Solo se puede agregar otro cliente en una oficina privada");
   const acceso = await accesoCliente(admin, yo!.rol, yo!.centro, userId);
   if (!acceso.cliente) return malo("Cliente no encontrado", 404);
   if (!acceso.ok || acceso.cliente.centro !== oficina.centro || (yo!.rol === "admin" && yo!.centro !== oficina.centro)) {

@@ -11,7 +11,7 @@ type Cliente = { id: string; nombre: string | null; empresa: string | null; emai
 
 const moneda = (n: number) => "$" + n.toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-// Quién está en una oficina ocupada y botón para agregar otro cliente sin cotizar (solo donde se permite, ver
+// Quién está en una oficina ocupada y botón para agregar otro cliente sin cotizar (ver
 // lib/variosClientes.ts). Si la oficina está libre no muestra nada: esa se registra desde Cotizar.
 export default function ClientesOficina({
   centro,
