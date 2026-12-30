@@ -1,11 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-// Centros donde, desde el Mapa de oficinas, se puede agregar otro cliente a una oficina privada ya ocupada.
-// Cotizar y Anexar contrato de ZORA no cambian: ahí una oficina ocupada sigue bloqueada, en todos los centros.
-const CENTROS_VARIOS_CLIENTES = ["Punto 45"];
-
-export function admiteVariosClientes(centro: string | null | undefined, tipo: string | null | undefined) {
-  return CENTROS_VARIOS_CLIENTES.includes((centro || "").trim()) && (tipo || "").trim().toLowerCase() === "oficina privada";
+// Desde el Mapa de oficinas se puede agregar otro cliente a una oficina privada ya ocupada, en todos los centros.
+// Cotizar y Anexar contrato de ZORA no cambian: ahí una oficina ocupada sigue bloqueada.
+export function admiteVariosClientes(tipo: string | null | undefined) {
+  return (tipo || "").trim().toLowerCase() === "oficina privada";
 }
 
 // Clientes con contrato vigente en la oficina (sin repetir).

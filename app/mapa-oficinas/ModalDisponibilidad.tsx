@@ -59,7 +59,7 @@ export default function ModalDisponibilidad({
   onClose: () => void;
   // false = solo consulta disponibilidad (p. ej. Mantenimiento), sin ir a Registrar Plan.
   puedeCotizar?: boolean;
-  // Puede agregar otro cliente a una oficina ocupada (solo donde se permite, ver lib/variosClientes.ts).
+  // Puede agregar otro cliente a una oficina privada ocupada (ver lib/variosClientes.ts).
   puedeAgregarCliente?: boolean;
 }) {
   const supabase = createClient();
@@ -258,7 +258,7 @@ export default function ModalDisponibilidad({
           </div>
         </div>
 
-        {puedeAgregarCliente && oficina && admiteVariosClientes(centro, oficina.tipo) && (
+        {puedeAgregarCliente && oficina && admiteVariosClientes(oficina.tipo) && (
           <ClientesOficina key={oficina.id} centro={centro} oficinaId={oficina.id} numero={oficina.numero} onAbierto={setAgregando} />
         )}
 
