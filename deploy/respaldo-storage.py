@@ -18,9 +18,9 @@
 # Correr a mano:  /usr/bin/python3 /opt/scripts/respaldo-storage.py
 # Cron diario:    0 3 * * * /usr/bin/python3 /opt/scripts/respaldo-storage.py >> /var/log/respaldo-storage.log 2>&1
 #
-# IMPORTANTE: esto deja la copia en el MISMO VPS. Para proteccion real contra
-# ransomware del servidor, sincroniza /opt/nodus-respaldos a otro lugar
-# (otro host por scp/rsync, o un bucket/Drive con rclone).
+# IMPORTANTE: esto deja la copia en el MISMO VPS. El off-site lo hace
+# deploy/sync-offsite.sh (sube /opt/nodus-respaldos a Google Drive con
+# rclone, 30min despues), para proteger ante un ransomware del servidor.
 # =====================================================================
 import os, sys, json, time, tarfile, shutil, urllib.request, urllib.parse
 from datetime import datetime, timezone
