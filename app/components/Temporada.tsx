@@ -15,6 +15,9 @@ import { usePathname } from "next/navigation";
  * - Respeta "reducir movimiento": menos partículas y más lentas.
  * - En el login NO se monta el canvas (el canvas fijo sobre el fondo con blur
  *   traba esa pantalla en iOS); la decoración del logo sí se mantiene.
+ * - En celular tampoco se monta el canvas: un canvas fijo a pantalla completa
+ *   que se repinta y recompone cada frame traba Safari/WKWebView y hace lento
+ *   el arranque de las páginas. La decoración CSS (copa/gorro) sí se mantiene.
  */
 type Tema = "navidad" | "anio-nuevo";
 
@@ -44,9 +47,19 @@ export default function Temporada() {
     }
 
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    // En móvil bajamos resolución y densidad para que no se sienta lento.
     const esMovil = window.matchMedia("(max-width: 768px), (pointer: coarse)").matches;
-    const dprMax = esMovil ? 1 : 2;
+
+    // En celular NO montamos el canvas (fuegos/nieve): el canvas fijo a pantalla
+    // completa, repintándose cada frame, traba Safari/WKWebView y vuelve lento el
+    // arranque de las páginas y el login. La decoración CSS (copa/gorro sobre los
+    // avatares y el logo) sí se mantiene vía la clase del tema.
+    if (esMovil) {
+      return () => {
+        document.body.classList.remove(tema);
+      };
+    }
+
+    const dprMax = 2;
 
     const canvas = document.createElement("canvas");
     canvas.className = tema === "navidad" ? "snow-canvas" : "fireworks-canvas";
